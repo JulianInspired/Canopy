@@ -138,6 +138,8 @@ The `activity` table already records every upload, pin, reply, resolve, status c
 
 Recommendation: the **same PWA as step 3**, made mobile-friendly.
 
+**Phase 1 built 2026-12-06:** installable (manifest, home-screen icons, full-screen on iPhone), phone layout with a top bar and bottom tabs, a Projects page, Tasks as two-line rows, long-press for every right-click menu, touch fixes for hover-only buttons, Move to on the project Board, and a one-time install hint. Still to do, in order: **phase 2** reviewing on the phone (full-screen creative, pinch zoom, tap to pin, comments in a bottom sheet, Approve / Request changes), **phase 3** camera on the Request form and shrinking phone photos before upload, **phase 4** push notifications (migration 013, a service worker, VAPID keys in Vercel, a per-person switch).
+
 - **Installing on iPhone:** Safari → Share → **Add to Home Screen**. It opens full screen like a native app, and since iOS 16.4 home-screen web apps can receive **push notifications**. No App Store needed.
 - **Installing on Android:** Chrome shows an install prompt. Android can also install an APK directly if you ever want a packaged app.
 - **The work:**

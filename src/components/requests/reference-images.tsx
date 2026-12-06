@@ -307,7 +307,7 @@ function Thumb({ item, onRemove, onRetry }: { item: Reference; onRemove: () => v
         type="button"
         onClick={onRemove}
         aria-label={`Remove ${item.name}`}
-        className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full bg-white/90 text-ink/60 shadow-[0_2px_6px_rgba(31,31,30,0.2)] ring-1 ring-black/5 transition hover:text-ink sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+        className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full bg-white/90 text-ink/60 shadow-[0_2px_6px_rgba(31,31,30,0.2)] ring-1 ring-black/5 transition hover:text-ink sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 pointer-coarse:opacity-100"
       >
         <X className="size-3.5" />
       </button>

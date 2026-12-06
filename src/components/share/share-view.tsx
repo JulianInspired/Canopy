@@ -318,7 +318,7 @@ export function ShareCard({
       <button type="button" onClick={onOpen} className="relative block aspect-[4/3] w-full overflow-hidden rounded-t-xl border-b border-line-soft bg-dots">
         <CreativeThumb version={version} items={items} urls={urls} alt={title} className="group-hover:scale-[1.02]" />
       </button>
-      <div className={cn("absolute top-2 right-2 opacity-0 transition group-hover:opacity-100", !url && "hidden")}>
+      <div className={cn("absolute top-2 right-2 opacity-0 transition group-hover:opacity-100 pointer-coarse:opacity-100", !url && "hidden")}>
         <IconButton
           label="Copy image"
           size="sm"

@@ -219,7 +219,7 @@ export function RequestsInbox({ focusId }: { focusId: string | null }) {
   const missing = loadError && isMissingTable(loadError);
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-8 py-10">
+    <div className="mx-auto w-full max-w-4xl px-4 py-5 md:px-8 md:py-10">
       <div className="absolute top-5 right-6 z-30">
         <AccountMenu />
       </div>
@@ -230,13 +230,13 @@ export function RequestsInbox({ focusId }: { focusId: string | null }) {
             {ws.workspace?.name}
             {ws.team && ` · ${TEAM_META[ws.team].label}`}
           </p>
-          <h1 className="mt-1 text-[26px] font-semibold tracking-tight">Requests</h1>
+          <h1 className="mt-1 text-[24px] font-semibold tracking-tight md:text-[26px]">Requests</h1>
           <p className="mt-1 max-w-lg text-[13.5px] leading-relaxed text-muted">
             What people have asked the design team for. Accept one to turn it into a project.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button icon={<Code2 className="size-4" />} onClick={() => setEmbedOpen(true)} disabled={!!missing}>
+          <Button icon={<Code2 className="size-4" />} onClick={() => setEmbedOpen(true)} disabled={!!missing} className="max-md:hidden">
             Embed form
           </Button>
           <Button variant="primary" icon={<Plus className="size-4" />} onClick={openRequest}>

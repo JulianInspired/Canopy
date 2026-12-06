@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dragHasFiles, extractImageFiles } from "@/lib/upload";
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -96,6 +96,22 @@ export function useNow(intervalMs = 60_000): number {
     return () => window.clearInterval(id);
   }, [intervalMs]);
   return now;
+}
+
+/** Phone-sized: narrower than Tailwind's `md` (768px), where the phone shell takes over. */
+const PHONE_QUERY = "(max-width: 767px)";
+const subscribePhone = (onChange: () => void) => {
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+
+/**
+ * True on phone-sized screens. For choices CSS can't make, like which Tasks view to show;
+ * use `max-md:` / `md:` classes for everything else. False while rendering on the server.
+ */
+export function useIsPhone(): boolean {
+  return useSyncExternalStore(subscribePhone, () => window.matchMedia(PHONE_QUERY).matches, () => false);
 }
 
 /** "⌘" on Apple platforms, "Ctrl" elsewhere (resolved after hydration). */

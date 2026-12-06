@@ -55,9 +55,10 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 px-8 pt-6 backdrop-blur-md">
-        <div className="flex items-start justify-between gap-6">
-          <div className="min-w-0">
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 px-4 pt-4 backdrop-blur-md md:px-8 md:pt-6">
+        {/* Phones stack the title over the actions, so long names aren't cut short. */}
+        <div className="flex items-start justify-between gap-6 max-md:flex-col max-md:gap-3">
+          <div className="min-w-0 max-md:w-full">
             <div className="flex items-center gap-1.5 text-[12.5px] text-faint">
               <Link href="/dashboard" className="hover:text-ink hl-text">
                 {ws.workspace?.name ?? "Projects"}
@@ -84,7 +85,7 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
               maxLength={240}
             />
           </div>
-          <div className="flex shrink-0 items-center gap-2 pt-4">
+          <div className="flex shrink-0 items-center gap-2 md:pt-4">
             <input
               ref={fileInput}
               type="file"
@@ -124,17 +125,20 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
                 Delete project
               </MenuItem>
             </Menu>
-            <span className="mx-1 h-5 w-px bg-line" />
+            <span className="mx-1 h-5 w-px bg-line max-md:hidden" />
             <AccountMenu />
           </div>
         </div>
 
         {/* Tabs highlight in Inspired Orange: underline when active, marker wash on hover. */}
-        <nav className="mt-5 -mb-px flex items-end gap-6 [--color-highlight-wash:var(--color-inspired-wash)]" aria-label="Project sections">
+        <nav
+          className="mt-5 -mb-px flex items-end gap-6 [--color-highlight-wash:var(--color-inspired-wash)] max-md:mt-4 max-md:gap-5 max-md:overflow-x-auto max-md:[scrollbar-width:none]"
+          aria-label="Project sections"
+        >
           {tabs.map((tab) => {
             const active = tab.href === base ? pathname === base : pathname.startsWith(tab.href);
             return (
-              <div key={tab.href} className="flex items-end gap-1">
+              <div key={tab.href} className="flex shrink-0 items-end gap-1">
                 <Link
                   href={tab.href}
                   aria-current={active ? "page" : undefined}

@@ -35,6 +35,7 @@ import {
   type ProjectPatch,
   type ProjectStatus,
 } from "@/lib/types";
+import { useIsPhone } from "@/lib/hooks";
 import { cn, daysUntil, latestVersion, PROJECT_STATUS_META } from "@/lib/utils";
 import { AssigneeSelect, DueDatePicker, PrioritySelect, ProjectStatusDot, ProjectStatusSelect, TeamSelect } from "./fields";
 import { TaskBoard } from "./task-board";
@@ -141,7 +142,10 @@ export function TaskList({
   panel,
   trailing,
 }: TaskListProps) {
-  const [view, setView] = useTaskView();
+  const [savedView, setView] = useTaskView();
+  // Phones get the list: the board, timeline and calendar need room and dragging.
+  const phone = useIsPhone();
+  const view: TaskView = phone ? "list" : savedView;
   const contextMenu = useContextMenu();
   const [mine, setMine] = useState(false);
   const [sort, setSort] = useState<SortKey>("due");
@@ -196,22 +200,22 @@ export function TaskList({
   return (
     <>
       <div className={cn("transition-[padding] duration-200", !!panel && "lg:pr-[452px]")}>
-        <div className={cn("relative mx-auto w-full px-8 py-10", view === "list" ? "max-w-6xl" : "max-w-[1600px]")}>
+        <div className={cn("relative mx-auto w-full px-4 py-5 md:px-8 md:py-10", view === "list" ? "max-w-6xl" : "max-w-[1600px]")}>
           {trailing && <div className="absolute top-5 right-6 z-30">{trailing}</div>}
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
               {workspaceName && <p className="text-[12.5px] text-muted">{workspaceName}</p>}
-              <h1 className="mt-1 text-[26px] font-semibold tracking-tight">Tasks</h1>
+              <h1 className="mt-1 text-[24px] font-semibold tracking-tight md:text-[26px]">Tasks</h1>
             </div>
-            <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => startAdding("not_started")}>
-              New project
+            <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => startAdding("not_started")} aria-label="New project">
+              <span className="max-sm:hidden">New project</span>
             </Button>
           </header>
 
           {/* Views highlight in Inspired Orange, like the project tabs. */}
           <nav
             aria-label="Task views"
-            className="mt-5 flex items-end gap-6 border-b border-line [--color-highlight-wash:var(--color-inspired-wash)]"
+            className="mt-5 flex items-end gap-6 border-b border-line [--color-highlight-wash:var(--color-inspired-wash)] max-md:hidden"
           >
             {VIEWS.map((option) => {
               const active = option.key === view;
@@ -300,6 +304,8 @@ export function TaskList({
 // ---------------------------------------------------------------------------
 /** Project, assignee, due, priority, team, status, canvases. */
 const COLS = "grid-cols-[minmax(220px,1fr)_72px_120px_96px_112px_132px_76px]";
+/** The same columns for rows, from 768px up. Phones lay a row out in two lines instead. */
+const ROW_COLS = "md:grid md:grid-cols-[minmax(220px,1fr)_72px_120px_96px_112px_132px_76px]";
 
 function ListView({
   projects,
@@ -329,8 +335,8 @@ function ListView({
 
   // No overflow clipping here: the pickers' menus must be free to spill out.
   return (
-    <div className="min-w-[900px]">
-      <div className={cn("grid gap-3 px-[13px] pb-1.5 text-[11px] font-medium tracking-wide text-faint uppercase", COLS)}>
+    <div className="md:min-w-[900px]">
+      <div className={cn("grid gap-3 px-[13px] pb-1.5 text-[11px] font-medium tracking-wide text-faint uppercase max-md:hidden", COLS)}>
         <span>Project</span>
         <span>Assignee</span>
         <span>Due</span>
@@ -424,12 +430,13 @@ function TaskRow({
         }
       }}
       className={cn(
-        "grid min-h-11 cursor-pointer items-center gap-3 border-b border-line-soft px-3 py-1.5 text-[13px] transition-colors outline-none focus-visible:bg-hover",
-        COLS,
+        // Phones: name on the first line; due date, status and assignee under it.
+        "flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 border-b border-line-soft px-3 py-2.5 text-[13px] transition-colors outline-none focus-visible:bg-hover md:gap-3 md:py-1.5",
+        ROW_COLS,
         active ? "bg-accent-soft/60" : "hover:bg-hover/70",
       )}
     >
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2.5 max-md:basis-full">
         <button
           type="button"
           aria-label={done ? "Mark incomplete" : "Mark complete"}
@@ -446,26 +453,26 @@ function TaskRow({
             <Circle className="size-[18px]" strokeWidth={1.5} />
           )}
         </button>
-        <span className={cn("truncate font-medium", done && "text-muted line-through decoration-faint")}>{project.name}</span>
+        <span className={cn("truncate font-medium max-md:text-[14.5px]", done && "text-muted line-through decoration-faint")}>{project.name}</span>
         {project.brief.trim() && <FileText className="size-3.5 shrink-0 text-faint" aria-label="Has a brief" />}
         {folder && <span className="hidden min-w-0 truncate text-[12px] text-faint xl:inline">{folder}</span>}
       </div>
-      <div>
+      <div className="max-md:order-3 max-md:ml-auto">
         <AssigneeSelect assigneeId={project.assignee_id} members={members} onChange={(assignee_id) => onUpdate({ assignee_id })} />
       </div>
-      <div>
+      <div className="max-md:order-1 max-md:ml-6">
         <DueDatePicker value={project.due_date} done={done} now={now} onChange={(due_date) => onUpdate({ due_date })} />
       </div>
-      <div>
+      <div className="max-md:hidden">
         <PrioritySelect priority={project.priority} onChange={(priority) => onUpdate({ priority })} />
       </div>
-      <div>
+      <div className="max-md:hidden">
         <TeamSelect team={project.team} onChange={(team) => onUpdate({ team })} />
       </div>
-      <div>
+      <div className="max-md:order-2">
         <ProjectStatusSelect status={project.status} onChange={(status) => onUpdate({ status })} />
       </div>
-      <div>
+      <div className="max-md:hidden">
         <Link
           href={href}
           onClick={(event) => event.stopPropagation()}

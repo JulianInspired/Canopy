@@ -436,7 +436,7 @@ export function MemberProof({
         trailing={
           <>
             <AssistantButton />
-            <AccountMenu size={26} />
+            <AccountMenu size={26} showOnPhone />
           </>
         }
       />

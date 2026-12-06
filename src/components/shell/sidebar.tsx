@@ -1,12 +1,10 @@
 "use client";
 
 import {
-  Check,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   Inbox,
-  LayoutGrid,
   ListChecks,
   MoreHorizontal,
   PanelLeftClose,
@@ -26,17 +24,17 @@ import { openAssistant, useAssistant, useAssistantShortcut } from "@/components/
 import { FernMark } from "@/components/fern/fern-mark";
 import { useWorkspace } from "@/components/providers/workspace";
 import { ASK_CANOPY_ENABLED } from "@/lib/assistant/protocol";
-import { useNewRequestCount, useRequestPanel } from "@/components/requests/request-panel";
-import { TeamDot } from "@/components/tasks/fields";
+import { useRequestPanel } from "@/components/requests/request-panel";
 import { IconButton } from "@/components/ui/button";
 import { PromptDialog, TypedConfirmDialog } from "@/components/ui/dialogs";
 import { Field } from "@/components/ui/misc";
-import { Menu, MenuItem, MenuLabel, MenuSeparator, useContextMenu } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuSeparator, useContextMenu } from "@/components/ui/menu";
 import { useToast } from "@/components/ui/toast";
 import { PROJECT_STATUSES, PROJECT_TEAMS, type Project, type ProjectStatus, type ProjectTeam, type Workspace } from "@/lib/types";
 import { cn, errorMessage, PROJECT_STATUS_META, TEAM_META } from "@/lib/utils";
 import { Logo, LogoMark } from "./logo";
 import { PeopleDialog } from "./people-dialog";
+import { TeamBadge, TeamMenuItems, useTeamLabel } from "./team-menu";
 import { useProjectActions } from "./project-actions";
 
 type DialogState =
@@ -53,12 +51,20 @@ type DropTarget = { status: ProjectStatus };
 /** Sidebar order: saved position, then name. */
 const byPosition = (a: Project, b: Project) => (a.position ?? 0) - (b.position ?? 0) || a.name.localeCompare(b.name);
 
-export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+export function Sidebar({
+  collapsed,
+  onToggle,
+  newRequests,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+  /** New requests waiting in the inbox (counted once by AppShell for the sidebar and phone tabs). */
+  newRequests: number;
+}) {
   const ws = useWorkspace();
   const pathname = usePathname();
   const router = useRouter();
   const openRequest = useRequestPanel();
-  const newRequests = useNewRequestCount(ws.workspace?.id, ws.team);
   const assistantOpen = useAssistant().open;
   const assistantShortcut = useAssistantShortcut();
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
@@ -81,7 +87,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
     for (const p of [...ws.visibleProjects].sort(byPosition)) statuses.set(p.status, [...(statuses.get(p.status) ?? []), p]);
     return statuses;
   }, [ws.visibleProjects]);
-  const teamCount = (team: ProjectTeam | null) => (team ? ws.projects.filter((p) => p.team === team).length : ws.projects.length);
+  const teamLabel = useTeamLabel();
   const newTeam = newProjectTeam ?? ws.team ?? "";
 
   const isActive = (projectId: string) => pathname.startsWith(`/projects/${projectId}`);
@@ -141,7 +147,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           type="button"
           {...props}
           aria-label={`${project.name} options`}
-          className="rounded p-0.5 text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-ink hl aria-expanded:opacity-100"
+          className="rounded p-0.5 text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-ink hl aria-expanded:opacity-100 pointer-coarse:opacity-100"
         >
           <MoreHorizontal className="size-3.5" />
         </button>
@@ -186,57 +192,13 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                 title={ws.team ? `${ws.workspace?.name ?? ""} · ${TEAM_META[ws.team].label}` : undefined}
                 className="flex w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-left shadow-soft hl"
               >
-                <span
-                  className={cn(
-                    "flex size-5 items-center justify-center rounded-md text-[10px] font-semibold",
-                    ws.team ? cn(TEAM_META[ws.team].dot, TEAM_META[ws.team].on) : "bg-ink text-white",
-                  )}
-                >
-                  {(ws.team ? TEAM_META[ws.team].label : ws.workspace?.name)?.slice(0, 1).toUpperCase() ?? "·"}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-                  {ws.team ? TEAM_META[ws.team].label : (ws.workspace?.name ?? (ws.loading ? "Loading…" : "No workspace"))}
-                </span>
+                <TeamBadge />
+                <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{teamLabel}</span>
                 <ChevronsUpDown className="size-3.5 text-faint" />
               </button>
             )}
           >
-            {/* Teams filter the one workspace: each team sees only its own projects. */}
-            <MenuLabel>{ws.workspace?.name ?? "Workspace"}</MenuLabel>
-            {[null, ...PROJECT_TEAMS].map((team) => (
-              <MenuItem
-                key={team ?? "all"}
-                icon={team ? <TeamDot team={team} /> : <LayoutGrid className="size-3.5" />}
-                onSelect={() => ws.setTeam(team)}
-                hint={
-                  <span className="flex items-center gap-1.5 tabular-nums">
-                    {teamCount(team)}
-                    {team === ws.team && <Check className="size-3.5 text-ink" />}
-                  </span>
-                }
-              >
-                {team ? TEAM_META[team].label : "All teams"}
-              </MenuItem>
-            ))}
-            {ws.workspaces.length > 1 && (
-              <>
-                <MenuSeparator />
-                <MenuLabel>Other workspaces</MenuLabel>
-                {ws.workspaces
-                  .filter((w) => w.id !== ws.workspace?.id)
-                  .map((w) => (
-                    <MenuItem
-                      key={w.id}
-                      onSelect={() => {
-                        ws.selectWorkspace(w.id);
-                        router.push("/dashboard");
-                      }}
-                    >
-                      {w.name}
-                    </MenuItem>
-                  ))}
-              </>
-            )}
+            <TeamMenuItems />
             <MenuSeparator />
             {ws.workspace && (
               <MenuItem

@@ -221,7 +221,7 @@ export function Dashboard() {
   const hasProjects = ws.visibleProjects.length > 0;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-8 py-10">
+    <div className="mx-auto w-full max-w-[1440px] px-4 py-5 md:px-8 md:py-10">
       <div className="absolute top-5 right-6 z-30">
         <AccountMenu />
       </div>

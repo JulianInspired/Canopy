@@ -74,9 +74,10 @@ export function Brief() {
     void updateProject(withDateOrder(project, patch)).catch((error) => toast(errorMessage(error, "Couldn't save that change"), "error"));
 
   return (
-    <div className="min-h-[calc(100vh-11rem)] bg-notebook px-8 py-8">
-      <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_260px]">
-        <article className="rounded-xl border border-line bg-surface shadow-soft">
+    <div className="min-h-[calc(100vh-11rem)] bg-notebook px-4 py-5 md:px-8 md:py-8">
+      {/* minmax(0, …): a long link in the brief wraps instead of widening the page. */}
+      <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <article className="min-w-0 rounded-xl border border-line bg-surface shadow-soft">
           <div className="flex items-center justify-between border-b border-line-soft px-6 py-3">
             <h2 className="flex items-center gap-2 text-[13px] font-medium text-muted">
               <FileText className="size-3.5" /> Project brief

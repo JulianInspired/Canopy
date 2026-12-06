@@ -8,15 +8,18 @@ import { People, peopleCopy } from "@/components/shell/people-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Menu } from "@/components/ui/menu";
 import { Tooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 /**
  * Top right of every page: the Collab button, then your Google photo.
  * Hover the photo for your name and email; click it to sign out.
+ * On phones the shell's top bar shows it instead, so page copies hide below 768px
+ * unless `showOnPhone` (the top bar itself, and full-screen pages without the shell).
  */
-export function AccountMenu({ size = 28 }: { size?: number }) {
+export function AccountMenu({ size = 28, showOnPhone = false }: { size?: number; showOnPhone?: boolean }) {
   const { me } = useWorkspace();
   return (
-    <div className="flex items-center gap-2.5">
+    <div className={cn("flex items-center gap-2.5", !showOnPhone && "max-md:hidden")}>
       <CollabButton size={size} />
       <Menu
         align="end"
@@ -55,9 +58,17 @@ export function AccountMenu({ size = 28 }: { size?: number }) {
 /** Where the popover sits: just under the button, right edges lined up. */
 type Anchor = { top: number; right: number };
 
+/** The popover's width: 400px, or the screen less a 12px margin each side on phones. */
+const PANEL_WIDTH = 400;
+const EDGE = 12;
+
 const anchorOf = (button: HTMLElement | null): Anchor | null => {
   const rect = button?.getBoundingClientRect();
-  return rect ? { top: rect.bottom + 8, right: Math.max(12, window.innerWidth - rect.right) } : null;
+  if (!rect) return null;
+  const width = Math.min(PANEL_WIDTH, window.innerWidth - EDGE * 2);
+  const right = Math.max(EDGE, window.innerWidth - rect.right);
+  // Lined up with the button it would run off the left edge (phones), so keep it on screen.
+  return { top: rect.bottom + 8, right: Math.min(right, window.innerWidth - width - EDGE) };
 };
 
 /** True while a dialog (e.g. Remove member?) is open over the popover, so clicks and Escape go to it. */
@@ -128,7 +139,7 @@ function CollabButton({ size }: { size: number }) {
             role="dialog"
             aria-label={copy.title}
             style={{ top: anchor.top, right: anchor.right }}
-            className="fixed z-[70] flex max-h-[calc(100vh-5rem)] w-[400px] max-w-[calc(100vw-1.5rem)] origin-top-right animate-pop-in flex-col rounded-xl border border-line bg-surface shadow-pop"
+            className="fixed z-[70] flex max-h-[calc(100dvh-5rem)] w-[400px] max-w-[calc(100vw-1.5rem)] origin-top-right animate-pop-in flex-col rounded-xl border border-line bg-surface shadow-pop"
           >
             <div className="px-4 pt-4 pb-3">
               <h2 className="text-[14px] font-semibold tracking-tight">{copy.title}</h2>

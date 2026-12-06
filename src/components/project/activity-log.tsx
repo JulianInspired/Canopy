@@ -54,7 +54,7 @@ export function ActivityLog() {
   const approvedCount = assets.filter((a) => a.status === "approved").length;
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-8 py-8 lg:grid-cols-[1fr_360px]">
+    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-5 md:px-8 md:py-8 lg:grid-cols-[1fr_360px]">
       <section>
         <h2 className="mb-4 flex items-center gap-2 text-[13px] font-medium text-muted">
           <History className="size-3.5" /> Activity

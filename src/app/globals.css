@@ -661,6 +661,24 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Controls show their own pressed state; no grey flash on tap. */
+    -webkit-tap-highlight-color: transparent;
+    /* Phones don't inflate text when turned sideways. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Touch screens: a long-press opens Canopy's own menu (shell/touch.ts), so controls skip
+     the phone's link preview and text selection. */
+  @media (hover: none) and (pointer: coarse) {
+    a,
+    button,
+    [role="button"],
+    [draggable="true"] {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
   }
 
   body {

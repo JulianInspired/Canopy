@@ -108,7 +108,7 @@ export function MenuItem({ icon, children, onSelect, danger, active, hint, disab
         onSelect?.();
       }}
       className={cn(
-        "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13px] outline-none focus-visible:bg-hover disabled:opacity-40",
+        "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13px] outline-none focus-visible:bg-hover disabled:opacity-40 pointer-coarse:py-2.5 pointer-coarse:text-[14px]",
         danger ? "text-danger transition-colors hover:bg-danger-soft" : "text-ink hl",
         active && "bg-hover",
       )}
@@ -255,7 +255,7 @@ function ContextMenuPopup({ x, y, onClose, children }: { x: number; y: number; o
           event.stopPropagation();
         }}
         style={{ left: x, top: y, visibility: "hidden" }}
-        className="fixed z-[70] min-w-52 animate-pop-in rounded-lg border border-line bg-surface p-1 shadow-pop"
+        className="fixed z-[70] max-h-[calc(100dvh-16px)] min-w-52 animate-pop-in overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-pop"
       >
         {children}
       </div>

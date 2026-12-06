@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { UndoProvider } from "@/components/providers/undo";
 import { ToastProvider } from "@/components/ui/toast";
@@ -10,6 +10,17 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: { default: "Canopy", template: "%s · Canopy" },
   description: "Share, review and approve creative work — a calm studio for visual feedback.",
+  applicationName: "Canopy",
+  // Opened from the iPhone home screen it runs full screen, with the clock and battery on the eggshell bar.
+  appleWebApp: { capable: true, title: "Canopy", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Lets the layout reach under the iPhone notch and home bar; the phone shell pads with safe-area insets.
+  viewportFit: "cover",
+  themeColor: "#faf9f6",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

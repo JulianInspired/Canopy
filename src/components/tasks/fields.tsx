@@ -315,7 +315,7 @@ export function DueDatePicker({
             event.stopPropagation();
             onChange(null);
           }}
-          className="ml-0.5 rounded p-0.5 text-faint opacity-0 transition group-hover/due:opacity-100 hover:text-ink focus-visible:opacity-100"
+          className="ml-0.5 rounded p-0.5 text-faint opacity-0 transition group-hover/due:opacity-100 pointer-coarse:opacity-100 hover:text-ink focus-visible:opacity-100"
         >
           <X className="size-3" />
         </button>

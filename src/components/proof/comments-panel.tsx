@@ -168,7 +168,7 @@ function ThreadCard({
             <Avatar profile={root.author} size={18} />
             <span className="truncate text-[12.5px] font-medium">{displayName(root.author)}</span>
             <span className="shrink-0 text-[11px] text-faint">{timeAgo(root.created_at, now)}</span>
-            <div className="ml-auto flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100 has-aria-expanded:opacity-100">
+            <div className="ml-auto flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
               {canResolve && signedIn && (
                 <IconButton
                   label={root.resolved ? "Reopen" : "Resolve"}
@@ -224,7 +224,7 @@ function ThreadCard({
                         type="button"
                         aria-label="Delete reply"
                         onClick={() => void onDelete(r.id)}
-                        className="ml-auto rounded p-0.5 text-faint opacity-0 group-hover/reply:opacity-100 hover:text-danger"
+                        className="ml-auto rounded p-0.5 text-faint opacity-0 group-hover/reply:opacity-100 pointer-coarse:opacity-100 hover:text-danger"
                       >
                         <Trash2 className="size-3" />
                       </button>

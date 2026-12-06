@@ -183,13 +183,13 @@ export function FernHome() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-8 py-10">
+    <div className="mx-auto w-full max-w-[1240px] px-4 py-5 md:px-8 md:py-10">
       <div className="absolute top-5 right-6 z-30">
         <AccountMenu />
       </div>
 
       {/* Fern speaking */}
-      <section className="relative overflow-hidden rounded-2xl border border-line bg-surface px-8 pt-6 pb-7 shadow-soft">
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-surface px-5 pt-5 pb-6 shadow-soft md:px-8 md:pt-6 md:pb-7">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-24 -left-24 size-80 rounded-full bg-fern-soft opacity-70 blur-3xl"

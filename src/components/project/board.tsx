@@ -1,10 +1,10 @@
 "use client";
 
-import { Layers, MessageCircle } from "lucide-react";
+import { Check, Layers, MessageCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useProject } from "@/components/providers/project";
-import { useContextMenu } from "@/components/ui/menu";
+import { MenuItem, MenuLabel, MenuSeparator, useContextMenu } from "@/components/ui/menu";
 import { StatusDot } from "@/components/ui/status";
 import { ASSET_STATUSES, type AssetStatus } from "@/lib/types";
 import { cn, latestVersion, STATUS_META } from "@/lib/utils";
@@ -13,7 +13,7 @@ import { creativeHref, useCanvasActions } from "./canvas-actions";
 
 const DRAG_TYPE = "application/x-canopy-asset";
 
-/** Kanban by review status — drag a card to move it along. */
+/** Kanban by review status — drag a card to move it along, or pick a column from its menu (long-press on touch). */
 export function Board() {
   const { project, assets, urls, setStatus } = useProject();
   const router = useRouter();
@@ -24,8 +24,26 @@ export function Board() {
 
   if (!project) return null;
 
+  const menu = (asset: (typeof assets)[number]) => (
+    <>
+      <MenuLabel>Move to</MenuLabel>
+      {ASSET_STATUSES.map((status) => (
+        <MenuItem
+          key={status}
+          icon={<StatusDot status={status} className="size-2" />}
+          onSelect={() => asset.status !== status && void setStatus(asset.id, status)}
+          hint={asset.status === status ? <Check className="size-3.5 text-ink" /> : undefined}
+        >
+          {STATUS_META[status].label}
+        </MenuItem>
+      ))}
+      <MenuSeparator />
+      {canvas.items(asset)}
+    </>
+  );
+
   return (
-    <div className="grid min-h-[calc(100vh-11rem)] grid-cols-1 gap-4 px-8 py-6 md:grid-cols-3 xl:grid-cols-5">
+    <div className="grid min-h-[calc(100vh-11rem)] grid-cols-1 gap-4 px-4 py-4 md:px-8 md:py-6 md:grid-cols-3 xl:grid-cols-5">
       {canvas.elements}
       {contextMenu.menu}
       {ASSET_STATUSES.map((status) => {
@@ -71,7 +89,7 @@ export function Board() {
                     }}
                     onDragEnd={() => setDraggingId(null)}
                     onClick={() => router.push(creativeHref(project.id, asset.id))}
-                    onContextMenu={(event) => contextMenu.open(event, canvas.items(asset))}
+                    onContextMenu={(event) => contextMenu.open(event, menu(asset))}
                     className={cn(
                       "cursor-grab rounded-lg border border-line bg-surface p-2 shadow-soft transition hover:shadow-lift active:cursor-grabbing",
                       draggingId === asset.id && "opacity-40",
@@ -98,7 +116,8 @@ export function Board() {
               })}
               {column.length === 0 && (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-line px-3 py-8 text-center text-[12px] text-faint">
-                  Drag canvases here
+                  <span className="pointer-coarse:hidden">Drag canvases here</span>
+                  <span className="hidden pointer-coarse:inline">Long-press a canvas to move it here</span>
                 </div>
               )}
             </div>

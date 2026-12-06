@@ -44,7 +44,7 @@ export function Gallery() {
   if (!project) return null;
 
   return (
-    <div className="relative px-8 py-6">
+    <div className="relative px-4 py-4 md:px-8 md:py-6">
       {canvas.elements}
       {contextMenu.menu}
       <input
@@ -78,7 +78,7 @@ export function Gallery() {
               </button>
             ))}
           </div>
-          <p className="flex items-center gap-1.5 text-[12px] text-faint">
+          <p className="flex items-center gap-1.5 text-[12px] text-faint max-md:hidden">
             Drop files anywhere or paste with <Kbd>{mod}</Kbd>
             <Kbd>V</Kbd>
           </p>
@@ -209,7 +209,7 @@ function CreativeCard({ asset, href, urls, menu, onStatus, onDropVersion, onCopy
       </Link>
 
       {/* Quick actions */}
-      <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
+      <div className="absolute top-2 right-2 flex gap-1 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         {copyable && (
           <IconButton label="Copy image" size="sm" onClick={onCopyImage} className="bg-surface/95 shadow-soft ring-1 ring-line">
             <Copy className="size-3.5" />
