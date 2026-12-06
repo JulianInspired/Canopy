@@ -84,7 +84,7 @@
   --animate-fern-note: fern-note 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-fern-new: fern-new 3200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-fern-flash: fern-flash 2400ms ease-out both;
-  --animate-fern-sway: fern-sway 5s ease-in-out infinite alternate;
+  --animate-fern-blink: fern-blink 6s ease-in-out infinite;
   --animate-fern-dot: fern-dot 1.2s ease-in-out infinite;
   --animate-fern-chip: fern-chip 14s ease-out forwards;
   --animate-fern-ring: fern-ring 1.6s ease-out infinite;
@@ -166,12 +166,16 @@
       background-color: transparent;
     }
   }
-  @keyframes fern-sway {
-    from {
-      transform: rotate(-5deg);
+  /* Fern blinks: a quick close and open, then a long pause. */
+  @keyframes fern-blink {
+    0%,
+    90%,
+    96%,
+    100% {
+      transform: scaleY(1);
     }
-    to {
-      transform: rotate(4deg);
+    93% {
+      transform: scaleY(0.12);
     }
   }
   @keyframes fern-dot {
