@@ -1,0 +1,8 @@
+{
+  "name": "canopy-ask",
+  "description": "Ask Canopy runs only custom tools that Canopy answers, so its sandbox gets no network access.",
+  "config": {
+    "type": "cloud",
+    "networking": { "type": "limited", "allow_package_managers": false, "allow_mcp_servers": false, "allowed_hosts": [] }
+  }
+}

@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import { UndoProvider } from "@/components/providers/undo";
+import { ToastProvider } from "@/components/ui/toast";
+import "./globals.css";
+
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: { default: "Canopy", template: "%s · Canopy" },
+  description: "Share, review and approve creative work — a calm studio for visual feedback.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <body className="h-full bg-canvas text-ink">
+        <ToastProvider>
+          <UndoProvider>{children}</UndoProvider>
+        </ToastProvider>
+      </body>
+    </html>
+  );
+}

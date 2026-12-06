@@ -1,0 +1,581 @@
+@import "tailwindcss";
+
+/* -----------------------------------------------------------------------------
+   Canopy design tokens — a calm, warm-neutral studio.
+   The UI stays quiet so uploaded designs carry the colour.
+----------------------------------------------------------------------------- */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  /* Surfaces */
+  --color-canvas: #faf9f6; /* eggshell base */
+  --color-canvas-deep: #f5f4f0; /* sidebar, wells */
+  --color-surface: #ffffff; /* elevated cards */
+  --color-hover: #f1efea;
+  --color-press: #ebe9e3;
+
+  /* Lines */
+  --color-line: #e8e6e1; /* warm stone borders */
+  --color-line-soft: #efede8;
+  --color-grid: rgb(217 214 206 / 0.75); /* notebook dots, 75% opacity */
+
+  /* Type */
+  --color-ink: #1f1f1e; /* soft charcoal */
+  --color-muted: #6e6d68; /* warm gray labels */
+  --color-faint: #a3a19a;
+
+  /* One bright orange: active pins, selection and the hover highlighter */
+  --color-accent: #ff7a1a;
+  --color-accent-soft: #ffe8d3;
+  --color-accent-ink: #b04a00; /* orange text on light backgrounds */
+  --color-highlight: #ff7a1a;
+  --color-highlight-wash: rgb(255 122 26 / 0.3);
+
+  /* Inspired Orange (Inspired Cannabis brand accent): project tabs */
+  --color-inspired: #e5682e;
+  --color-inspired-wash: rgb(229 104 46 / 0.22);
+
+  /* Status colors: bright fill, text-on-fill (-on), readable text on light
+     backgrounds (-ink) and a light tint (-soft). */
+  --color-status-draft: #ffd60a;
+  --color-status-draft-on: #1f1f1e;
+  --color-status-draft-ink: #8a6d00;
+  --color-status-draft-soft: #fff6c7;
+  --color-status-review: #2563eb;
+  --color-status-review-on: #ffffff;
+  --color-status-review-ink: #1d4ed8;
+  --color-status-review-soft: #e3ecff;
+  --color-status-changes: #ff8a00;
+  --color-status-changes-on: #1f1f1e;
+  --color-status-changes-ink: #b45309;
+  --color-status-changes-soft: #ffead2;
+  --color-status-blocked: #dc2626;
+  --color-status-blocked-on: #ffffff;
+  --color-status-blocked-ink: #b91c1c;
+  --color-status-blocked-soft: #fde2e2;
+  --color-status-approved: #22c55e;
+  --color-status-approved-on: #1f1f1e;
+  --color-status-approved-ink: #15803d;
+  --color-status-approved-soft: #dcf7e5;
+  --color-danger: #b4483c;
+  --color-danger-soft: #f8e8e5;
+
+  /* Depth */
+  --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.04);
+  --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 28px rgba(0, 0, 0, 0.06);
+  --shadow-pop: 0 2px 6px rgba(31, 31, 30, 0.05), 0 16px 48px rgba(31, 31, 30, 0.12);
+  --shadow-asset: 0 1px 3px rgba(0, 0, 0, 0.05), 0 12px 40px rgba(0, 0, 0, 0.08);
+
+  /* Motion */
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-pop-in: pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --animate-slide-up: slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-pin-drop: pin-drop 260ms cubic-bezier(0.3, 1.4, 0.5, 1);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes pin-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+}
+
+/* Dotted notebook: a small, soft dot every 24px over eggshell. */
+@utility bg-notebook {
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(circle at 1px 1px, var(--color-grid) 0.8px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Highlighter: a translucent orange marker sweeps in from the left on hover.
+   Used on text-like controls (ghost buttons, menu items, nav rows, chips). */
+@utility hl {
+  background-image: linear-gradient(var(--color-highlight-wash), var(--color-highlight-wash));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 0% 100%;
+  transition:
+    background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 150ms ease;
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded="true"] {
+    background-size: 100% 100%;
+  }
+}
+
+/* Solid highlighter for primary (dark) buttons: bright orange sweeps over the
+   ink fill and the label flips to ink for contrast. */
+@utility hl-solid {
+  background-image: linear-gradient(var(--color-highlight), var(--color-highlight));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 0% 100%;
+  transition:
+    background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 150ms ease;
+  &:hover,
+  &:focus-visible,
+  &[aria-expanded="true"] {
+    background-size: 100% 100%;
+    color: var(--color-ink);
+  }
+}
+
+/* Highlighter on a child, triggered by hovering its `group` parent
+   (e.g. the label inside a tab link). */
+@utility hl-child {
+  background-image: linear-gradient(var(--color-highlight-wash), var(--color-highlight-wash));
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 0% 100%;
+  transition: background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  :where(.group):hover &,
+  :where(.group):focus-visible & {
+    background-size: 100% 100%;
+  }
+}
+
+/* Inline links: a marker band behind the lower half of the text. */
+@utility hl-text {
+  background-image: linear-gradient(var(--color-highlight-wash), var(--color-highlight-wash));
+  background-repeat: no-repeat;
+  background-position: 0 88%;
+  background-size: 0% 50%;
+  transition: background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  &:hover,
+  &:focus-visible {
+    background-size: 100% 50%;
+  }
+}
+
+/* Fine dot grid, for smaller wells (gallery, drop zones). */
+@utility bg-dots {
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(circle at 1px 1px, #dedbd3 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* Checkerboard behind transparent images. */
+@utility bg-checker {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #f2f0eb 25%, transparent 25%),
+    linear-gradient(-45deg, #f2f0eb 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #f2f0eb 75%),
+    linear-gradient(-45deg, transparent 75%, #f2f0eb 75%);
+  background-size: 16px 16px;
+  background-position:
+    0 0,
+    0 8px,
+    8px -8px,
+    -8px 0;
+}
+
+/* -----------------------------------------------------------------------------
+   Liquid glass: the Request form. Frosted, softly lit panels floating over
+   slowly drifting colour. Used by /request and /embed/request.
+----------------------------------------------------------------------------- */
+@layer components {
+  .glass-scene {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color-scheme: light;
+    background:
+      radial-gradient(110% 70% at 0% 0%, #fff1e4 0%, transparent 60%),
+      radial-gradient(90% 70% at 100% 100%, #edf0ff 0%, transparent 60%),
+      #f8f4ef;
+  }
+
+  /* The blobs reach past the edges, so they get a clipped layer of their own:
+     otherwise the scene could scroll sideways when a field takes focus. */
+  .glass-lights {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .glass-blob {
+    position: absolute;
+    border-radius: 9999px;
+    filter: blur(56px);
+    will-change: transform;
+    animation: glass-drift 24s ease-in-out infinite alternate;
+  }
+
+  .glass-card {
+    position: relative;
+    border-radius: 30px;
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0) 38%),
+      linear-gradient(155deg, rgb(255 255 255 / 0.66), rgb(255 255 255 / 0.36));
+    backdrop-filter: blur(30px) saturate(190%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      inset 0 -1px 0 rgb(255 255 255 / 0.3),
+      0 1px 2px rgb(31 31 30 / 0.04),
+      0 30px 70px -20px rgb(110 50 15 / 0.22);
+  }
+
+  /* A light-catching rim: bright at the top left, fading round the edge. */
+  .glass-card::before,
+  .glass-rim::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      150deg,
+      rgb(255 255 255 / 1),
+      rgb(255 255 255 / 0.25) 35%,
+      rgb(255 255 255 / 0.08) 65%,
+      rgb(255 255 255 / 0.75)
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  .glass-rim {
+    position: relative;
+  }
+
+  .glass-field {
+    width: 100%;
+    border-radius: 16px;
+    border: 1px solid rgb(255 255 255 / 0.75);
+    background: rgb(255 255 255 / 0.48);
+    padding: 11px 14px;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--color-ink);
+    outline: none;
+    box-shadow:
+      inset 0 1px 2px rgb(31 31 30 / 0.06),
+      0 1px 0 rgb(255 255 255 / 0.7);
+    backdrop-filter: blur(8px);
+    transition:
+      background-color 180ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+  .glass-field::placeholder {
+    color: rgb(31 31 30 / 0.36);
+  }
+  .glass-field:hover {
+    background: rgb(255 255 255 / 0.62);
+  }
+  .glass-field:focus {
+    background: rgb(255 255 255 / 0.82);
+    border-color: rgb(229 104 46 / 0.55);
+    box-shadow:
+      0 0 0 4px rgb(229 104 46 / 0.15),
+      inset 0 1px 2px rgb(31 31 30 / 0.04);
+  }
+  .glass-field[aria-invalid="true"] {
+    border-color: rgb(180 72 60 / 0.55);
+    box-shadow: 0 0 0 4px rgb(180 72 60 / 0.12);
+  }
+  .glass-field::-webkit-calendar-picker-indicator {
+    opacity: 0.45;
+    cursor: pointer;
+  }
+  .glass-field:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  .glass-chip {
+    --chip: #1f1f1e;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 9999px;
+    border: 1px solid rgb(255 255 255 / 0.7);
+    background: rgb(255 255 255 / 0.42);
+    padding: 7px 14px 7px 11px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: rgb(31 31 30 / 0.72);
+    box-shadow: 0 1px 2px rgb(31 31 30 / 0.04);
+    transition:
+      transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
+      background-color 180ms ease,
+      box-shadow 180ms ease,
+      color 180ms ease;
+  }
+  .glass-chip:hover {
+    background: rgb(255 255 255 / 0.68);
+    color: var(--color-ink);
+  }
+  .glass-chip:active {
+    transform: scale(0.95);
+  }
+  .glass-chip[aria-pressed="true"] {
+    color: var(--color-ink);
+    background: color-mix(in srgb, var(--chip) 13%, rgb(255 255 255 / 0.92));
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--chip) 75%, transparent),
+      0 8px 18px -8px color-mix(in srgb, var(--chip) 70%, transparent);
+  }
+
+  /* Two-way switch with a thumb that slides over like a drop of glass. */
+  .glass-toggle {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-radius: 9999px;
+    border: 1px solid rgb(255 255 255 / 0.65);
+    background: rgb(255 255 255 / 0.3);
+    padding: 4px;
+    box-shadow: inset 0 1px 3px rgb(31 31 30 / 0.08);
+  }
+  .glass-toggle-thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc(50% - 4px);
+    border-radius: 9999px;
+    background: linear-gradient(180deg, rgb(255 255 255 / 1), rgb(255 255 255 / 0.84));
+    box-shadow:
+      inset 0 1px 0 #fff,
+      0 1px 1px rgb(31 31 30 / 0.06),
+      0 8px 20px -6px rgb(31 31 30 / 0.24);
+    transition: transform 420ms cubic-bezier(0.3, 1.35, 0.45, 1);
+  }
+  .glass-toggle[data-value="email"] .glass-toggle-thumb {
+    transform: translateX(100%);
+  }
+  .glass-toggle > button {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 9999px;
+    padding: 9px 12px;
+    font-size: 14px;
+    font-weight: 500;
+    color: rgb(31 31 30 / 0.5);
+    transition: color 220ms ease;
+  }
+  .glass-toggle > button[aria-checked="true"] {
+    color: var(--color-ink);
+  }
+
+  .glass-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    overflow: hidden;
+    border-radius: 9999px;
+    padding: 12px 20px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(180deg, #f2834b 0%, #e5682e 55%, #d55a21 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      inset 0 -1px 0 rgb(0 0 0 / 0.08),
+      0 2px 4px rgb(229 104 46 / 0.25),
+      0 12px 26px -10px rgb(229 104 46 / 0.7);
+    transition:
+      transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
+      box-shadow 220ms ease,
+      filter 220ms ease;
+  }
+  .glass-button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.38) 50%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform 750ms ease;
+    pointer-events: none;
+  }
+  .glass-button:hover:not(:disabled) {
+    filter: brightness(1.04);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      inset 0 -1px 0 rgb(0 0 0 / 0.08),
+      0 2px 4px rgb(229 104 46 / 0.25),
+      0 16px 32px -10px rgb(229 104 46 / 0.8);
+  }
+  .glass-button:hover:not(:disabled)::after {
+    transform: translateX(120%);
+  }
+  .glass-button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .glass-button:disabled {
+    opacity: 0.7;
+    cursor: default;
+  }
+
+  .glass-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 9999px;
+    border: 1px solid rgb(255 255 255 / 0.75);
+    background: rgb(255 255 255 / 0.45);
+    padding: 11px 18px;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--color-ink);
+    box-shadow: 0 1px 2px rgb(31 31 30 / 0.05);
+    transition:
+      background-color 180ms ease,
+      transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  }
+  .glass-ghost:hover {
+    background: rgb(255 255 255 / 0.75);
+  }
+  .glass-ghost:active {
+    transform: scale(0.97);
+  }
+
+  .glass-rise {
+    animation: glass-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .glass-check-path {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: glass-check 420ms 260ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  }
+  .glass-pop {
+    animation: glass-pop 560ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+
+  @keyframes glass-drift {
+    0% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(var(--dx, 40px), var(--dy, 30px), 0) scale(1.12);
+    }
+    100% {
+      transform: translate3d(calc(var(--dx, 40px) * -0.6), calc(var(--dy, 30px) * 0.8), 0) scale(0.94);
+    }
+  }
+  @keyframes glass-rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+      filter: blur(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+  @keyframes glass-check {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes glass-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glass-blob,
+    .glass-rise,
+    .glass-pop {
+      animation: none;
+    }
+    .glass-check-path {
+      animation-duration: 1ms;
+      animation-delay: 0ms;
+    }
+    .glass-toggle-thumb,
+    .glass-button::after {
+      transition: none;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background: #e9e2d6;
+  }
+
+  :focus-visible {
+    outline: 2px solid #c9c4b8;
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  /* Quiet scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #dcd9d1 transparent;
+  }
+}

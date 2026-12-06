@@ -1,0 +1,385 @@
+{
+  "name": "Ask Canopy",
+  "description": "The assistant inside Canopy: answers questions about projects, feedback and requests, and proposes changes the person confirms in the app.",
+  "model": {
+    "id": "claude-opus-5-5",
+    "effort": "medium"
+  },
+  "metadata": {
+    "app": "canopy"
+  },
+  "tools": [
+    {
+      "type": "custom",
+      "name": "find_projects",
+      "description": "Search projects in the current workspace. Returns matching projects with status, priority, team, dates, assignee, folder and url, soonest due first (no due date last). Done projects are left out unless include_done is true or status includes done.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Words to match in the project name or brief."
+          },
+          "status": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "not_started",
+                "in_progress",
+                "in_review",
+                "on_hold",
+                "done"
+              ]
+            },
+            "description": "Only projects with one of these statuses."
+          },
+          "team": {
+            "type": "string",
+            "enum": [
+              "retail",
+              "ecomm",
+              "operations",
+              "marketing",
+              "catman"
+            ]
+          },
+          "assignee": {
+            "type": "string",
+            "description": "\"me\", \"unassigned\", or part of a person's name."
+          },
+          "due_from": {
+            "type": "string",
+            "description": "Only projects due on or after this date (YYYY-MM-DD)."
+          },
+          "due_to": {
+            "type": "string",
+            "description": "Only projects due on or before this date (YYYY-MM-DD)."
+          },
+          "include_done": {
+            "type": "boolean",
+            "description": "Include Completed (done) projects. Default false."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Default 20."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "get_project",
+      "description": "Everything about one project: its fields, brief, canvases with review status and open pin counts, recent approvals, the request it came from and recent activity.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "get_feedback",
+      "description": "Pin comments (feedback) with replies, and approvals. Pass canvas_id for one canvas, or project_id for every canvas in a project. Only open pins unless include_resolved is true.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "canvas_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "include_resolved": {
+            "type": "boolean",
+            "description": "Also return resolved pins. Default false."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "list_requests",
+      "description": "Design requests in the Requests inbox, newest first, with who asked, the team, the date needed and how many reference images they attached.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "accepted",
+              "declined",
+              "all"
+            ],
+            "description": "Default \"new\"."
+          },
+          "team": {
+            "type": "string",
+            "enum": [
+              "retail",
+              "ecomm",
+              "operations",
+              "marketing",
+              "catman"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Default 20."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "recent_activity",
+      "description": "What happened recently: new canvases and versions, comments and replies, resolved pins, status changes and approvals. The whole workspace, or one project with project_id.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "How far back to look. Default 7."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Default 40."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "list_people",
+      "description": "Everyone in the workspace, with their role. Use it to find who to assign or who someone is.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "update_project",
+      "description": "Change a project's status, priority, team, start date, due date or assignee. Send only the fields to change. Canopy shows the person the change and saves it only if they confirm; the result says whether they did.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "in_progress",
+              "in_review",
+              "on_hold",
+              "done"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "urgent",
+              "none"
+            ]
+          },
+          "team": {
+            "type": "string",
+            "enum": [
+              "retail",
+              "ecomm",
+              "operations",
+              "marketing",
+              "catman",
+              "none"
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD, or \"none\" to clear."
+          },
+          "due_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD, or \"none\" to clear."
+          },
+          "assignee": {
+            "type": "string",
+            "description": "\"me\", \"none\", or a person's name."
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "create_project",
+      "description": "Create a new project in the current workspace from what the person describes, filling in whichever fields they gave. Canopy shows the person the new project and creates it only if they confirm; the result has its url.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Short project name (up to 120 characters)."
+          },
+          "brief": {
+            "type": "string",
+            "description": "What the work is: deliverables, sizes, copy, channels, links. Plain text, line breaks allowed."
+          },
+          "team": {
+            "type": "string",
+            "enum": [
+              "retail",
+              "ecomm",
+              "operations",
+              "marketing",
+              "catman"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "in_progress",
+              "in_review",
+              "on_hold",
+              "done"
+            ],
+            "description": "Default not_started."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "urgent"
+            ]
+          },
+          "start_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "due_date": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "assignee": {
+            "type": "string",
+            "description": "\"me\" or a person's name."
+          },
+          "folder": {
+            "type": "string",
+            "description": "Name of an existing sidebar folder. Leave out for the top level."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "set_canvas_status",
+      "description": "Set a canvas's review status. Canopy shows the person the change and saves it only if they confirm.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "canvas_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "in_review",
+              "changes_requested",
+              "blocked",
+              "approved"
+            ]
+          }
+        },
+        "required": [
+          "canvas_id",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "create_request",
+      "description": "File a design request in the Requests inbox as the person you're talking to, for example to capture work they describe in chat. The design team reviews it there. Canopy shows the person the request and files it only if they confirm.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "What they need, in a few words (up to 200 characters)."
+          },
+          "details": {
+            "type": "string",
+            "description": "Sizes, copy, where it will be used, links (up to 5000 characters)."
+          },
+          "team": {
+            "type": "string",
+            "enum": [
+              "retail",
+              "ecomm",
+              "operations",
+              "marketing",
+              "catman"
+            ]
+          },
+          "needed_by": {
+            "type": "string",
+            "description": "YYYY-MM-DD."
+          },
+          "send_by": {
+            "type": "string",
+            "enum": [
+              "slack",
+              "email"
+            ],
+            "description": "How the design team hears about it. Default email."
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -1,2 +1,127 @@
 # Canopy
-A Project Management Tool 
+
+A calm studio for sharing, reviewing and approving creative work. Drop or paste designs, collect numbered pin feedback on a gridded notebook canvas, stack versions, compare them side by side, and send clients a link that they can view instantly. To leave feedback or approve, they continue with Google.
+
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Lucide · Supabase (Postgres, Auth with Google, Storage, Realtime) · Vercel
+
+Setup instructions are in **[SETUP.md](SETUP.md)**. The full database schema is in **[supabase/schema.sql](supabase/schema.sql)**.
+
+## Routes
+
+| Route | What it is |
+| --- | --- |
+| `/login` | Continue with Google (`?next=` returns you where you were) |
+| `/dashboard` | **Whiteboard**: project cards for the current team (or all teams) with search, filters (status, assignee, priority, due, folder, team) and sorting, beside an activity feed of who did what across the workspace |
+| `/requests` | **Requests** inbox: design requests from the Request form. Accept one to make it a project, or decline it. **Embed form** gives a link and iframe code for other sites |
+| `/request` | The Request form on its own; Canopy shows it in a pop-up iframe (`?in=panel`) |
+| `/embed/request/[key]` | Public Request form for other sites to embed (`[key]` is the workspace's private request key) |
+| `/tasks` | **Tasks**: every project with status, priority, start and due dates and assignee, as a List, a Board (Kanban, drag between statuses), a Timeline (Gantt, drag bars to reschedule) or a Calendar (month grid; drag bars to move them, drop projects from the "No due date" tray onto a day, + on a day adds one due then); `?project=<id>` opens its brief and canvas links |
+| `/projects/[id]` | **Canvas** tab: every canvas in the project. Drop or paste files for new ones, **+** for a blank canvas, drop onto a card for a new version |
+| `/projects/[id]/board` | **Board**: drag creatives between Draft → In Review → Changes Requested → Approved |
+| `/projects/[id]/brief` | **Brief**: autosaving project notes, the project's task details, and an approval breakdown |
+| `/projects/[id]/activity` | **Activity**: timeline, plus an approvals log with reviewer identity and time |
+| `/projects/[id]/creatives/[assetId]` | Full-screen canvas: images and text labels with pins (`?pin=` deep-links to a pin, `?v=` to a version). The URL keeps the original `creatives` name so old links work |
+| `/share/[token]` | Public review page (`?asset=`, `?pin=`, `?v=`) |
+| `/api/share/[token]` | Validates a share token and returns the bundle and signed image URLs |
+| `/api/requests` | Files a request (as the signed-in member, or with an embed key) and sends it by Slack or email |
+| `/api/assistant` | Ask Canopy: streams Claude's replies (newline-delimited JSON), runs its lookups as the signed-in member, and saves changes they confirm |
+| `/api/requests/upload` | Embedded forms only: a one-time signed link to upload a reference image |
+| `/auth/callback`, `/auth/signout` | OAuth return leg and sign-out |
+| `/demo` | Sample-data canvas preview (development only) |
+| `/demo/tasks` | Sample-data Tasks preview, all three views (development only) |
+
+**Teams.** Projects belong to a team: Retail, EComm, Operations, Marketing or Cat. Man (migrations 007 and 011). The workspace switcher picks a team, and the Whiteboard, Tasks and sidebar then show only that team's projects (All teams shows everything). The choice is remembered per device. The sidebar groups projects by status (drag a project onto another status to change it), and the Tasks timeline has status chips that double as its colour legend and filter.
+
+**People and invites.** Workspace switcher → **Invite people…** (owners; members see **People**). Owners invite coworkers by email as a member or an owner (migration 012). Anyone who has signed in to Canopy before joins straight away, and the empty personal workspace they got on that first sign-in is removed if they never used it. Everyone else is listed under **Invited** and joins the first time they sign in with Google, without getting a workspace of their own. Canopy doesn't send invite emails; **Copy sign-in link** gives the link to send. Owners can cancel invites and remove members; a workspace always keeps one owner. Steps are in SETUP.md, step 5.
+
+**Requests.** Anyone can ask the design team for work from **Requests** in the sidebar (or its **+**): a short glass-style form with what they need, the team, a needed-by date and details, sent by Slack or Email as they choose (migration 008). **References** takes up to 6 images (PNG, JPG, WebP or GIF, 10 MB each): drop them, browse, or paste a screenshot with ⌘V. They upload straight away into `<workspace>/requests/<request>/` in the private bucket (migration 009); embedded forms get one-time signed upload links from the server. The form runs in an iframe, so the same form can sit on other sites through **Embed form**, where people add their name and email. Every request lands in the Requests inbox, which follows the team filter (requests with no team show for every team). **Accept** turns one into a Not started project with its team, due date and details as the brief, and puts any reference images on a **References** canvas in it. Click a thumbnail in the inbox to see it full size. The email attaches the images; the Slack message says how many there are. Slack and email are optional server settings (SETUP.md); without them requests stay in the inbox.
+
+**Ask Canopy** (parked 2026-12-05: hidden while `ASK_CANOPY_ENABLED` in `src/lib/assistant/protocol.ts` is false). A chat panel on the right (sidebar → **Ask Canopy**, the sparkle on the full-screen canvas, or ⌘J / Ctrl+J). People ask about deadlines, open feedback, requests, recent activity or who is on what; Claude looks it up with Canopy's tools and answers with links. It can also turn a description typed in plain words into a new project or a design request with the right fields filled in, update a project (status, priority, team, dates, assignee), or set a canvas's review status, but only after the person presses **Confirm** on a card showing the change. Lookups and changes run in `/api/assistant` with the person's own Supabase session, so Row Level Security applies as everywhere else. The agent itself (Claude Opus 5.5 on Anthropic's Managed Agents) is defined in `agents/ask-canopy/` and created with `scripts/setup-ask-canopy.mjs`; each chat has a spend cap. Setup, cost and data notes are in SETUP.md. The chat keeps streaming while you move between pages, and lasts for the browser tab.
+
+**Whiteboard activity feed.** `dashboard-activity.tsx` merges the activity log (canvas uploads, pins, replies, status changes and approvals, plus changes to a project's status, assignee, due date and priority) with new projects and requests coming in, accepted and declined. Entries are grouped by day with each person's name and the time. It follows the team filter, can be narrowed to one kind of event or one person, and refreshes every minute and when you come back to the tab. Projects one person creates in a burst (an import) collapse into one row. Project changes and request decisions need migration 010; quick changes by one person within 10 minutes fold into one entry, and changes made outside the app (scripts, the Supabase dashboard) aren't logged.
+
+**Right-click menus.** Projects (sidebar, Whiteboard, every Tasks view), folders (sidebar), canvas cards (Canvas and Board tabs) and items on a canvas each have a right-click menu with their actions: open, copy link, rename, mark complete, move, delete, and on a canvas enlarge, copy image, replace, edit text, bring to front, send to back. Empty canvas space offers Add text here and Fit to screen. Shift + right-click, and right-clicking in a text field, still give the browser's own menu. Project actions live in `shell/project-actions.tsx` and canvas actions in `project/canvas-actions.tsx`, so the "⋯" menus and right-click menus stay the same.
+
+## Folder structure
+
+```
+supabase/schema.sql          Base install: tables, RLS, triggers, share RPCs, storage bucket + policies
+supabase/migrations/         Numbered changes applied after the base install (run in order)
+agents/ask-canopy/           Ask Canopy's agent: agent.json (model, tools), system.md (instructions), environment.json, lock.json (IDs)
+scripts/setup-ask-canopy.mjs Creates or updates that agent on the Claude Platform
+src/
+  proxy.ts                   Session refresh + route guard (Next 16's renamed middleware)
+  app/
+    (app)/                   Signed-in shell with the left sidebar
+      dashboard/
+      projects/[id]/         Project header + subtle tabs (layout) and the four tabs
+    (proof)/                 Full-screen routes (no sidebar)
+      projects/[id]/creatives/[assetId]/
+    share/[token]/           Public review page
+    api/share/[token]/       Share bundle + signed URLs
+    auth/, login/, demo/
+  components/
+    ui/                      Button, Modal, Menu, Avatar, StatusPill/Select, Toast, dialogs…
+    shell/                   AppShell, Sidebar (workspaces · projects by status), PeopleDialog (invites, members), Logo
+    providers/               Workspace, Project (assets, live sync, uploads), Uploads tray
+    project/                 Gallery, Board, Brief, Activity, ShareDialog, ProjectFrame
+    proof/                   PageCanvas (images, labels, pins, zoom/pan), ProofWorkspace, CommentsPanel, MemberProof, page thumbnails
+    share/                   ShareView (guest gallery and canvas, sign-in gate)
+    requests/                RequestForm (liquid glass), ReferenceImages, RequestPanel (pop-up iframe), RequestsInbox, AttachmentViewer
+    assistant/               Ask Canopy panel, its chat store (survives page changes) and a safe Markdown renderer
+  lib/
+    data.ts                  Member data access (RLS)
+    share.ts                 Guest data access (SECURITY DEFINER RPCs)
+    requests.ts              Request validation shared by the form and the API
+    request-delivery.ts      Server only: Slack webhook and Resend email for new requests
+    rate-limit.ts            Server only: in-memory limits for the public request endpoints
+    assistant/               Ask Canopy: tools (server only), config (server only), protocol shared with the panel
+    creatives.ts, upload.ts  Uploads with progress and version stacking
+    clipboard.ts             Copy image bitmap, rich text and links
+    feedback.ts              "#1 [Open] Comment — Author" summaries
+    realtime.ts              Broadcast-based live sync
+    supabase/                Browser, server, proxy and admin clients
+```
+
+## How access works
+
+- **Members** belong to a workspace (`workspace_members`). Every table read and write goes through RLS helpers (`is_workspace_member`, `can_access_project`, `can_access_asset`). Storage objects live at `<workspace>/<project>/<asset>/<version>.<ext>` (images added to a page: `…/<asset>/items/<item>.<ext>`) and use the same check.
+- **Invites** (`workspace_invites`): only owners can read or cancel them, and new ones go through `invite_to_workspace()`, which checks the caller is an owner. Invitees never read the table: on sign-in, `handle_new_user` (or `handle_user_confirmed`, if the email is confirmed a moment later) uses up the invites for their confirmed email. Owners remove members through the existing `workspace_members` delete rule, and a trigger keeps the last owner from being removed.
+- **Pages**: each version of a creative is a page of `canvas_items` (images and text labels, in page units where 1 = 1px at 100%). Pins anchor to an image (`comments.item_id`, x/y as percentages of it), so they move with it. Only the latest version's page can change; `add_version` carries the page forward and swaps in the new file.
+- **Guests** never query tables. `get_share_bundle(token)` and the `share_*` functions validate the token, its expiry, the email allow-list (checked against the Google email in the JWT) and the permission level on every call. Viewing works anonymously. Commenting and approving require sign-in, so every pin and approval is tied to a real Google identity.
+- **Images** stay in a private bucket. Members sign URLs with their own session. Guests get one-hour signed URLs from `/api/share/[token]`, issued only for links the database has just validated.
+- **Live updates**: after any write, the client sends a data-free ping on `canopy:project:<id>` (Supabase Realtime Broadcast). Teammates and guests refetch through their own access path, so a ping can never leak content.
+
+## Canvas shortcuts
+
+| Key | Action |
+| --- | --- |
+| `V` | Select tool: click to select, drag to move, corner handle to resize |
+| `C` | Comment tool: click an image to drop a pin |
+| `T` / double-click empty space | New text label |
+| Double-click an image / `Enter` | Enlarge in the lightbox (`←` `→` to step through) |
+| Double-click a label | Edit it (`Esc` or ⌘/Ctrl+Enter to finish) |
+| `Delete` / `Backspace` | Remove the selected item |
+| Scroll / trackpad | Pan |
+| Pinch or ⌘/Ctrl + scroll | Zoom around the cursor |
+| Space + drag | Pan |
+| `+` `-` `0` `1` | Zoom in, zoom out, fit, 100% |
+| `P` | Show/hide pins |
+| `Shift` + `C` | Compare versions |
+| `←` `→` | Previous/next creative |
+| `Esc` | Cancel pin, deselect, exit compare |
+| ⌘/Ctrl + V | Gallery: paste a screenshot or Figma frame as a new creative. Canvas: add pasted images (or text, as a label) to the page |
+| Drop files | Gallery: new creatives, or onto a card for a new version. Canvas: add them to the page where you drop |
+| ⌘/Ctrl + Z | Undo the last canvas edit: moving, resizing, layer order, label text and style, adding or deleting. Each canvas keeps its own history while it's open |
+| ⇧⌘Z / Ctrl + Shift + Z / Ctrl + Y | Redo |
+
+Undo also works outside the canvas: ⌘/Ctrl + Z undoes project edits made in Tasks, the sidebar or a project page (name, status, priority, team, dates, assignee, folder and order). A toast says what was undone. While you're typing in a field, the keys are left to that field. Not undoable: creating or deleting projects, folders and canvases, comments, approvals, new versions, deleting an image that has comment pins, and brief text (the brief box has the browser's own undo).
+
+## Scripts
+
+```bash
+npm run dev        # local development
+npm run build      # production build
+npm run lint       # ESLint
+npx tsc --noEmit   # type-check
+```
