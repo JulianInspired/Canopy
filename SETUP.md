@@ -116,7 +116,7 @@ Want to see the proofing canvas without any setup? Open http://localhost:3000/de
 
 Needs migration 012 (`012_workspace_invites.sql`).
 
-1. Press **Invite to Collab** at the top of the Whiteboard, or choose it in the workspace switcher at the top of the sidebar (owners only; members see **People**, a read-only list).
+1. Press **Invite to Collab** next to your photo at the top right of any page, or choose it in the workspace switcher at the top of the sidebar (owners only; members see **People**, a read-only list).
 2. Type one or more emails, separated by commas, pick **Member** or **Owner**, and press **Invite**. Owners can also invite and remove people; members can do everything else.
 3. Canopy emails each new person a link to Canopy, if invite emails are set up (step 3). If not, press **Email in Gmail** to send the same message from your own Gmail, or **Copy link** to share it another way.
 

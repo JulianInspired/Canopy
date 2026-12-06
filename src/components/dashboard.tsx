@@ -13,7 +13,6 @@ import {
   Plus,
   Search,
   SearchX,
-  UserPlus,
   UserRound,
   Users,
   X,
@@ -24,7 +23,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DashboardActivity } from "@/components/dashboard-activity";
 import { useWorkspace } from "@/components/providers/workspace";
 import { AccountMenu } from "@/components/shell/account-menu";
-import { PeopleDialog } from "@/components/shell/people-dialog";
 import { useProjectActions } from "@/components/shell/project-actions";
 import { comparator, SORT_LABEL, type SortKey } from "@/components/tasks/task-shared";
 import { Avatar } from "@/components/ui/avatar";
@@ -130,7 +128,6 @@ export function Dashboard() {
   const [covers, setCovers] = useState<Record<string, ProjectCover>>({});
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [creating, setCreating] = useState(false);
-  const [inviting, setInviting] = useState(false);
   const [query, setQuery] = useState("");
   const [savedFilters, saveFilters] = useSavedFilters();
 
@@ -239,18 +236,10 @@ export function Dashboard() {
             {firstName ? `, ${firstName}` : ""}
           </h1>
         </div>
-        <div className="flex items-center gap-2">
-          {ws.workspace?.role === "owner" && (
-            <Button icon={<UserPlus className="size-4" />} onClick={() => setInviting(true)}>
-              Invite to Collab
-            </Button>
-          )}
-          <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
-            New project
-          </Button>
-        </div>
+        <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
+          New project
+        </Button>
       </header>
-      <PeopleDialog open={inviting} onClose={() => setInviting(false)} />
 
       <div className="mt-8 grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="min-w-0">
