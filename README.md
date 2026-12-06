@@ -26,13 +26,14 @@ Setup instructions are in **[SETUP.md](SETUP.md)**. The full database schema is 
 | `/api/requests` | Files a request (as the signed-in member, or with an embed key) and sends it by Slack or email |
 | `/api/assistant` | Ask Canopy: streams Claude's replies (newline-delimited JSON), runs its lookups as the signed-in member, and saves changes they confirm |
 | `/api/requests/upload` | Embedded forms only: a one-time signed link to upload a reference image |
+| `/api/invites/email` | Invite to Collab: emails the people an owner just invited, through Resend |
 | `/auth/callback`, `/auth/signout` | OAuth return leg and sign-out |
 | `/demo` | Sample-data canvas preview (development only) |
 | `/demo/tasks` | Sample-data Tasks preview, all three views (development only) |
 
 **Teams.** Projects belong to a team: Retail, EComm, Operations, Marketing or Cat. Man (migrations 007 and 011). The workspace switcher picks a team, and the Whiteboard, Tasks and sidebar then show only that team's projects (All teams shows everything). The choice is remembered per device. The sidebar groups projects by status (drag a project onto another status to change it), and the Tasks timeline has status chips that double as its colour legend and filter.
 
-**People and invites.** Workspace switcher → **Invite people…** (owners; members see **People**). Owners invite coworkers by email as a member or an owner (migration 012). Anyone who has signed in to Canopy before joins straight away, and the empty personal workspace they got on that first sign-in is removed if they never used it. Everyone else is listed under **Invited** and joins the first time they sign in with Google, without getting a workspace of their own. Canopy doesn't send invite emails; **Copy sign-in link** gives the link to send. Owners can cancel invites and remove members; a workspace always keeps one owner. Steps are in SETUP.md, step 5.
+**People and invites.** **Invite to Collab** on the Whiteboard or in the workspace switcher (owners; members see **People**). Owners invite coworkers by email as a member or an owner (migration 012). Anyone who has signed in to Canopy before joins straight away, and the empty personal workspace they got on that first sign-in is removed if they never used it. Everyone else is listed under **Invited** and joins the first time they sign in with Google, without getting a workspace of their own. With Resend set up (`INVITES_EMAIL_FROM`), Canopy emails each new person a link to the site, and the inviter is the reply-to. Without it, or on localhost, the dialog offers **Email in Gmail**, a ready-made draft in the owner's own Gmail; **Copy link** copies the link. The link is `NEXT_PUBLIC_SITE_URL`, or the address Canopy is open at. Owners can cancel invites and remove members; a workspace always keeps one owner. Steps are in SETUP.md, step 5.
 
 **Requests.** Anyone can ask the design team for work from **Requests** in the sidebar (or its **+**): a short glass-style form with what they need, the team, a needed-by date and details, sent by Slack or Email as they choose (migration 008). **References** takes up to 6 images (PNG, JPG, WebP or GIF, 10 MB each): drop them, browse, or paste a screenshot with ⌘V. They upload straight away into `<workspace>/requests/<request>/` in the private bucket (migration 009); embedded forms get one-time signed upload links from the server. The form runs in an iframe, so the same form can sit on other sites through **Embed form**, where people add their name and email. Every request lands in the Requests inbox, which follows the team filter (requests with no team show for every team). **Accept** turns one into a Not started project with its team, due date and details as the brief, and puts any reference images on a **References** canvas in it. Click a thumbnail in the inbox to see it full size. The email attaches the images; the Slack message says how many there are. Slack and email are optional server settings (SETUP.md); without them requests stay in the inbox.
 
@@ -62,7 +63,7 @@ src/
     auth/, login/, demo/
   components/
     ui/                      Button, Modal, Menu, Avatar, StatusPill/Select, Toast, dialogs…
-    shell/                   AppShell, Sidebar (workspaces · projects by status), PeopleDialog (invites, members), Logo
+    shell/                   AppShell, Sidebar (workspaces · projects by status), PeopleDialog (Invite to Collab, members), Logo
     providers/               Workspace, Project (assets, live sync, uploads), Uploads tray
     project/                 Gallery, Board, Brief, Activity, ShareDialog, ProjectFrame
     proof/                   PageCanvas (images, labels, pins, zoom/pan), ProofWorkspace, CommentsPanel, MemberProof, page thumbnails
@@ -74,6 +75,8 @@ src/
     share.ts                 Guest data access (SECURITY DEFINER RPCs)
     requests.ts              Request validation shared by the form and the API
     request-delivery.ts      Server only: Slack webhook and Resend email for new requests
+    invite-message.ts        Invite wording, the link to Canopy and the Gmail draft link
+    invite-email.ts          Server only: Resend email for invites
     rate-limit.ts            Server only: in-memory limits for the public request endpoints
     assistant/               Ask Canopy: tools (server only), config (server only), protocol shared with the panel
     creatives.ts, upload.ts  Uploads with progress and version stacking
@@ -86,7 +89,7 @@ src/
 ## How access works
 
 - **Members** belong to a workspace (`workspace_members`). Every table read and write goes through RLS helpers (`is_workspace_member`, `can_access_project`, `can_access_asset`). Storage objects live at `<workspace>/<project>/<asset>/<version>.<ext>` (images added to a page: `…/<asset>/items/<item>.<ext>`) and use the same check.
-- **Invites** (`workspace_invites`): only owners can read or cancel them, and new ones go through `invite_to_workspace()`, which checks the caller is an owner. Invitees never read the table: on sign-in, `handle_new_user` (or `handle_user_confirmed`, if the email is confirmed a moment later) uses up the invites for their confirmed email. Owners remove members through the existing `workspace_members` delete rule, and a trigger keeps the last owner from being removed.
+- **Invites** (`workspace_invites`): only owners can read or cancel them, and new ones go through `invite_to_workspace()`, which checks the caller is an owner. Invitees never read the table: on sign-in, `handle_new_user` (or `handle_user_confirmed`, if the email is confirmed a moment later) uses up the invites for their confirmed email. Owners remove members through the existing `workspace_members` delete rule, and a trigger keeps the last owner from being removed. `/api/invites/email` runs with the owner's own session and only emails addresses invited to that workspace or already in it, so it can't send mail to anyone else.
 - **Pages**: each version of a creative is a page of `canvas_items` (images and text labels, in page units where 1 = 1px at 100%). Pins anchor to an image (`comments.item_id`, x/y as percentages of it), so they move with it. Only the latest version's page can change; `add_version` carries the page forward and swaps in the new file.
 - **Guests** never query tables. `get_share_bundle(token)` and the `share_*` functions validate the token, its expiry, the email allow-list (checked against the Google email in the JWT) and the permission level on every call. Viewing works anonymously. Commenting and approving require sign-in, so every pin and approval is tied to a real Google identity.
 - **Images** stay in a private bucket. Members sign URLs with their own session. Guests get one-hour signed URLs from `/api/share/[token]`, issued only for links the database has just validated.

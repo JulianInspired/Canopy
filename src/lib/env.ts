@@ -7,4 +7,10 @@ export const SUPABASE_KEY =
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
+/**
+ * Canopy's public address, e.g. https://canopy.example.com, for links in invite emails.
+ * Optional: without it, links use the address Canopy is open at.
+ */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim().replace(/\/+$/, "");
+
 export const CREATIVES_BUCKET = "creatives";

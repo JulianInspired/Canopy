@@ -64,6 +64,16 @@ The Request form (sidebar → Requests, or the **+** next to it) lets the reques
 
 Until a domain is verified, Resend only delivers from `onboarding@resend.dev` to the address you signed up with, which is handy for a first test.
 
+### Invite emails (optional)
+
+**Invite to Collab** (step 5) emails each new person a link to Canopy, through the same Resend account as request emails.
+
+1. Verify your domain in Resend and set `RESEND_API_KEY`, as above.
+2. Set `INVITES_EMAIL_FROM` to a sender on that domain, for example `Canopy <canopy@yourdomain.com>`. Without it, invites use `REQUESTS_EMAIL_FROM`. Replies go to whoever sent the invite.
+3. Optional: set `NEXT_PUBLIC_SITE_URL` to Canopy's public address, for example `https://canopy.yourdomain.com`. Without it, the link is the address Canopy is open at when you invite. It's built into the app, so restart `npm run dev` or redeploy after changing it.
+
+Until this is set up, and whenever Canopy runs on localhost, Canopy doesn't send the email itself. The dialog offers **Email in Gmail** instead, which opens the same message as a draft in your own Gmail.
+
 **Embedding the form elsewhere:** Requests → **Embed form** gives a link and an iframe snippet for another site (an intranet page, for example). People there add their name and email, and can attach reference images too. The link carries a private key; anyone with it can send a request, and a workspace owner can reset it from the same dialog. This needs `SUPABASE_SECRET_KEY` on the server.
 
 ### Ask Canopy (optional)
@@ -106,9 +116,11 @@ Want to see the proofing canvas without any setup? Open http://localhost:3000/de
 
 Needs migration 012 (`012_workspace_invites.sql`).
 
-1. Open the workspace switcher at the top of the sidebar and choose **Invite people…** (owners only; members see **People**, a read-only list).
+1. Press **Invite to Collab** at the top of the Whiteboard, or choose it in the workspace switcher at the top of the sidebar (owners only; members see **People**, a read-only list).
 2. Type one or more emails, separated by commas, pick **Member** or **Owner**, and press **Invite**. Owners can also invite and remove people; members can do everything else.
-3. Canopy doesn't send an email. Press **Copy sign-in link** and send it to them yourself (Slack, email).
+3. Canopy emails each new person a link to Canopy, if invite emails are set up (step 3). If not, press **Email in Gmail** to send the same message from your own Gmail, or **Copy link** to share it another way.
+
+The link only works for coworkers once Canopy is hosted (step 6); while it runs on localhost, the dialog says so. They open it, choose **Continue with Google** and use the email you invited.
 
 What happens next depends on whether they've signed in before:
 
@@ -120,7 +132,7 @@ Invites only match a confirmed email address, which Google sign-ins always are. 
 ## 6. Deploy to Vercel
 
 1. Push the folder to a Git repository and import it in Vercel (framework preset: Next.js).
-2. Add the environment variables above to the Vercel project (the request ones too, if you use them). For Ask Canopy, add `ANTHROPIC_API_KEY`, plus `CANOPY_AGENT_ID` and `CANOPY_ENVIRONMENT_ID` from `agents/ask-canopy/lock.json`.
+2. Add the environment variables above to the Vercel project (the request and invite ones too, if you use them; set `NEXT_PUBLIC_SITE_URL` to the address coworkers will use). For Ask Canopy, add `ANTHROPIC_API_KEY`, plus `CANOPY_AGENT_ID` and `CANOPY_ENVIRONMENT_ID` from `agents/ask-canopy/lock.json`.
 3. Deploy, then add the production URL to the Supabase redirect URLs and the Google OAuth JavaScript origins (see step 2).
 
 ## Troubleshooting
@@ -135,7 +147,9 @@ Invites only match a confirmed email address, which Google sign-ins always are. 
 - **Requests page says "Requests aren't switched on yet":** run `supabase/migrations/008_requests.sql` in the SQL editor.
 - **Sending a request with images says "Requests need a database update (migration 009)":** run `supabase/migrations/009_request_attachments.sql`.
 - **The Whiteboard feed never shows status, assignee, due date or priority changes, or who accepted a request:** run `supabase/migrations/010_project_activity.sql`.
-- **Invite people says "Invites need a database update (migration 012)":** run `supabase/migrations/012_workspace_invites.sql`.
+- **Invite to Collab says "Invites need a database update (migration 012)":** run `supabase/migrations/012_workspace_invites.sql`.
+- **Invite to Collab says "Canopy can't send email yet":** `RESEND_API_KEY` or a sender (`INVITES_EMAIL_FROM` or `REQUESTS_EMAIL_FROM`) is missing, or Canopy is running on localhost, where the link wouldn't open for anyone else. Use **Email in Gmail** meanwhile.
+- **Invite to Collab says "Canopy's email didn't send":** hover the message to see Resend's answer. Usually the sender isn't on a domain verified in Resend.
 - **A coworker you invited still lands in an empty workspace of their own:** they signed in with a different Google account than the email you invited, or used their own studio before. Invite the exact email they signed in with (hover their photo, top right, to see it); they're added straight away.
 - **Ask Canopy says it isn't set up yet:** `ANTHROPIC_API_KEY` is missing, or the setup script hasn't been run (there's no `agents/ask-canopy/lock.json` and no `CANOPY_AGENT_ID`). Restart the dev server after adding them.
 - **Ask Canopy says the server's API key was refused, or that it's out of Claude credit:** check the key and the billing page in the Claude Console.

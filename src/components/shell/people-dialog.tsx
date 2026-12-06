@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Link2, Mail, UserMinus, X } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useWorkspace } from "@/components/providers/workspace";
 import { memberName } from "@/components/tasks/fields";
 import { Avatar } from "@/components/ui/avatar";
@@ -12,13 +12,17 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { copyText } from "@/lib/clipboard";
 import { cancelInvite, inviteToWorkspace, listInvites, listMembers, removeMember } from "@/lib/data";
+import { canopyLink, gmailDraftUrl, inviteMessage, isLocalLink, type InviteEmailResponse } from "@/lib/invite-message";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import type { InviteResult, Member, Workspace, WorkspaceInvite, WorkspaceRole } from "@/lib/types";
 import { cn, errorMessage, timeAgo } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Who's in the workspace. Owners also invite people, cancel invites and remove members (migration 012). */
+/**
+ * Invite to Collab: who's in the workspace. Owners also invite people (migration 012), who are then
+ * emailed by Canopy when Resend is set up, or else from a Gmail draft. Owners cancel invites and remove members.
+ */
 export function PeopleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { workspace } = useWorkspace();
   const owner = workspace?.role === "owner";
@@ -27,7 +31,7 @@ export function PeopleDialog({ open, onClose }: { open: boolean; onClose: () => 
       open={open}
       onClose={onClose}
       size="lg"
-      title={owner ? "Invite people" : "People"}
+      title={owner ? "Invite to Collab" : "People"}
       description={
         owner
           ? "Anyone who has signed in to Canopy before joins right away. Everyone else joins the first time they sign in with Google."
@@ -70,6 +74,12 @@ function People({ workspace, owner }: { workspace: Workspace; owner: boolean }) 
     void load();
   }, [load]);
 
+  /** Emails still invited or in the workspace, so the Gmail reminder drops anyone cancelled or removed. */
+  const current = useMemo(
+    () => (members ? new Set([...invites.map((i) => i.email), ...members.map((m) => m.profile.email?.toLowerCase() ?? "")]) : null),
+    [invites, members],
+  );
+
   /** Reload here, and the member list the rest of the app uses (assignee pickers). */
   const changed = async () => {
     await load();
@@ -85,7 +95,7 @@ function People({ workspace, owner }: { workspace: Workspace; owner: boolean }) 
             {/migration 012/.test(inviteError) && ". Run it in the Supabase SQL editor, then reload."}
           </Notice>
         ) : (
-          <InviteForm workspace={workspace} onInvited={changed} />
+          <InviteForm workspace={workspace} current={current} onInvited={changed} />
         ))}
 
       {members === null ? (
@@ -182,13 +192,48 @@ function People({ workspace, owner }: { workspace: Workspace; owner: boolean }) 
   );
 }
 
-function InviteForm({ workspace, onInvited }: { workspace: Workspace; onInvited: () => Promise<void> }) {
+/** People to tell by email because Canopy couldn't send it itself. */
+interface PendingEmail {
+  to: string[];
+  status: "not_configured" | "local" | "failed";
+  error?: string;
+}
+
+/** Asks the server to email the people just invited; anything but "sent" means offer a Gmail draft. */
+async function emailInvites(workspaceId: string, emails: string[]): Promise<InviteEmailResponse> {
+  try {
+    const response = await fetch("/api/invites/email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ workspace_id: workspaceId, emails }),
+    });
+    return (await response.json()) as InviteEmailResponse;
+  } catch (error) {
+    return { ok: false, error: errorMessage(error, "Couldn't reach Canopy's server") };
+  }
+}
+
+function InviteForm({
+  workspace,
+  current,
+  onInvited,
+}: {
+  workspace: Workspace;
+  current: Set<string> | null;
+  onInvited: () => Promise<void>;
+}) {
   const db = getSupabaseBrowser();
+  const { me } = useWorkspace();
   const toast = useToast();
   const [draft, setDraft] = useState("");
   const [role, setRole] = useState<WorkspaceRole>("member");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [pending, setPending] = useState<PendingEmail | null>(null);
+  // The browser's address isn't known while rendering on the server; this form only mounts in the open dialog.
+  const link = canopyLink(typeof window === "undefined" ? "" : window.location.origin);
+  const local = isLocalLink(link);
+  const remind = pending?.to.filter((e) => !current || current.has(e)) ?? [];
 
   const submit = async () => {
     const emails = [...new Set(draft.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
@@ -196,16 +241,32 @@ function InviteForm({ workspace, onInvited }: { workspace: Workspace; onInvited:
     if (bad) return toast(`${bad} isn't an email address`, "error");
     if (!emails.length || busy) return;
     setBusy(true);
+    setPending(null);
     try {
       const results = await inviteToWorkspace(db, workspace.id, emails, role);
-      toast(inviteSummary(results, workspace.name), "success");
+      const to = results.filter((r) => r.result !== "member").map((r) => r.email);
+      const email = to.length ? await emailInvites(workspace.id, to) : null;
+      const sent = email?.ok && email.status === "sent";
+      toast(`${inviteSummary(results, workspace.name)}${sent ? ". Email sent" : ""}`, "success");
       setDraft("");
       await onInvited();
+      if (email && !sent) {
+        setPending({
+          to,
+          status: email.ok && email.status !== "sent" ? email.status : "failed",
+          error: email.ok ? (email.status === "failed" ? email.error : undefined) : email.error,
+        });
+      }
     } catch (error) {
       toast(errorMessage(error), "error");
     } finally {
       setBusy(false);
     }
+  };
+
+  const openDraft = (to: string[]) => {
+    const message = inviteMessage({ inviter: me.full_name?.trim() || me.email || "A coworker", workspaceName: workspace.name, link });
+    window.open(gmailDraftUrl(to, message, me.email), "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -239,21 +300,44 @@ function InviteForm({ workspace, onInvited }: { workspace: Workspace; onInvited:
         </Button>
       </div>
       <div className="mt-2 flex items-center justify-between gap-3 text-[11.5px] text-faint">
-        <span>Separate several emails with commas. Canopy doesn&rsquo;t email them, so send them the link.</span>
+        <span>Separate several emails with commas. Each person gets an email with the link to join.</span>
         <button
           type="button"
           onClick={async () => {
-            await copyText(new URL("/login", window.location.origin).toString());
+            await copyText(link);
             setCopied(true);
-            toast("Sign-in link copied", "success");
+            toast("Link copied", "success");
             window.setTimeout(() => setCopied(false), 1600);
           }}
           className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-muted hover:text-ink hl"
         >
           {copied ? <Check className="size-3.5" /> : <Link2 className="size-3.5" />}
-          Copy sign-in link
+          Copy link
         </button>
       </div>
+
+      {local && (
+        <p className="mt-3 rounded-lg border border-status-changes/40 bg-status-changes-soft px-3 py-2 text-[12px] text-status-changes-ink">
+          Canopy only runs on this computer for now, so the link ({link.replace(/\/$/, "")}) won&rsquo;t open for anyone else until
+          it&rsquo;s hosted.
+        </p>
+      )}
+
+      {pending && remind.length > 0 && (
+        <div className="mt-3 flex items-center gap-3 rounded-lg border border-line bg-canvas px-3 py-2.5">
+          <Mail className="size-4 shrink-0 text-muted" />
+          <p className="min-w-0 flex-1 text-[12.5px] text-muted" title={pending.error}>
+            {pending.status === "failed" ? "Canopy’s email didn’t send. " : "Canopy can’t send email yet. "}
+            Let {remind.length === 1 ? remind[0] : `these ${remind.length} people`} know from Gmail.
+          </p>
+          <Button size="sm" variant="primary" onClick={() => openDraft(remind)}>
+            Email in Gmail
+          </Button>
+          <IconButton label="Dismiss" size="sm" onClick={() => setPending(null)}>
+            <X className="size-3.5" />
+          </IconButton>
+        </div>
+      )}
     </form>
   );
 }

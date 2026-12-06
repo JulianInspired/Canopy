@@ -238,7 +238,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                 icon={ws.workspace.role === "owner" ? <UserPlus className="size-3.5" /> : <Users className="size-3.5" />}
                 onSelect={() => setDialog({ kind: "people" })}
               >
-                {ws.workspace.role === "owner" ? "Invite people…" : "People"}
+                {ws.workspace.role === "owner" ? "Invite to Collab…" : "People"}
               </MenuItem>
             )}
             {ws.workspace?.role === "owner" && (
