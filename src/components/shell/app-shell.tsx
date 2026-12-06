@@ -1,14 +1,33 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RequestPanelProvider } from "@/components/requests/request-panel";
 import { ProjectActionsProvider } from "./project-actions";
 import { Sidebar } from "./sidebar";
 
+const STORAGE_KEY = "canopy.sidebar.collapsed";
+
 export function AppShell({ children }: { children: ReactNode }) {
-  // Every page load starts with the sidebar collapsed; it stays as you set it while you move between pages.
-  const [collapsed, setCollapsed] = useState(true);
-  const toggle = () => setCollapsed((value) => !value);
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      // Restore the viewer's preference after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setCollapsed(window.localStorage.getItem(STORAGE_KEY) === "1");
+    } catch {
+      // Storage unavailable — default to expanded.
+    }
+  }, []);
+
+  const toggle = () => {
+    setCollapsed((value) => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, value ? "0" : "1");
+      } catch {}
+      return !value;
+    });
+  };
 
   return (
     <ProjectActionsProvider>

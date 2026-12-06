@@ -65,7 +65,10 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const [newProjectFolder, setNewProjectFolder] = useState<string>("");
   /** Team for the New project dialog; null until picked, which means the current team filter. */
   const [newProjectTeam, setNewProjectTeam] = useState<ProjectTeam | "" | null>(null);
-  const [closedStatuses, setClosedStatuses] = useState<Set<ProjectStatus>>(() => new Set(["done"]));
+  // Each page load opens only In progress; the other status groups start folded.
+  const [closedStatuses, setClosedStatuses] = useState<Set<ProjectStatus>>(
+    () => new Set(PROJECT_STATUSES.filter((status) => status !== "in_progress")),
+  );
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const toast = useToast();
