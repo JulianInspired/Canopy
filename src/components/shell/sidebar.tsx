@@ -153,7 +153,8 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   return (
     <aside
       className={cn(
-        "flex h-full shrink-0 flex-col rounded-2xl border border-line bg-canvas-deep shadow-lift transition-[width] duration-200 ease-out",
+        // Hovering anywhere on the card lifts it slightly: a deeper shadow and a firmer edge.
+        "flex h-full shrink-0 flex-col rounded-2xl border border-line bg-canvas-deep shadow-lift transition-[width,box-shadow,border-color] duration-200 ease-out hover:border-line-strong hover:shadow-lift-hover",
         collapsed ? "w-[60px]" : "w-64",
       )}
     >

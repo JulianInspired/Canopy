@@ -15,11 +15,14 @@ export function Tooltip({
   side = "top",
   children,
   className,
+  disabled,
 }: {
   content: ReactNode;
   side?: keyof typeof SIDES;
   children: ReactNode;
   className?: string;
+  /** Hide it for now, e.g. while the control's own popover is open. */
+  disabled?: boolean;
 }) {
   return (
     <span className={cn("group/tip relative inline-flex", className)}>
@@ -28,7 +31,7 @@ export function Tooltip({
         role="tooltip"
         className={cn(
           "pointer-events-none absolute z-50 w-max max-w-64 rounded-lg bg-ink px-2.5 py-1.5 text-left text-[12px] leading-snug text-white opacity-0 shadow-pop transition-opacity duration-150",
-          "group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:opacity-100",
+          !disabled && "group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:opacity-100",
           SIDES[side],
         )}
       >

@@ -1,32 +1,23 @@
 "use client";
 
-import { LogOut, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { LogOut, UserPlus, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useWorkspace } from "@/components/providers/workspace";
-import { PeopleDialog } from "@/components/shell/people-dialog";
+import { People, peopleCopy } from "@/components/shell/people-dialog";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { Tooltip } from "@/components/ui/tooltip";
 
 /**
- * Top right of every page: Invite to Collab (owners only), then your Google photo.
+ * Top right of every page: the Collab button, then your Google photo.
  * Hover the photo for your name and email; click it to sign out.
  */
 export function AccountMenu({ size = 28 }: { size?: number }) {
-  const { me, workspace } = useWorkspace();
-  const [inviting, setInviting] = useState(false);
+  const { me } = useWorkspace();
   return (
     <div className="flex items-center gap-2.5">
-      {workspace?.role === "owner" && (
-        <>
-          {/* Icon only on narrow windows, so project titles keep their room. */}
-          <Button size="sm" icon={<UserPlus className="size-3.5" />} title="Invite to Collab" onClick={() => setInviting(true)}>
-            <span className="max-lg:sr-only">Invite to Collab</span>
-          </Button>
-          <PeopleDialog open={inviting} onClose={() => setInviting(false)} />
-        </>
-      )}
+      <CollabButton size={size} />
       <Menu
         align="end"
         trigger={(props) => (
@@ -58,5 +49,98 @@ export function AccountMenu({ size = 28 }: { size?: number }) {
         </form>
       </Menu>
     </div>
+  );
+}
+
+/** Where the popover sits: just under the button, right edges lined up. */
+type Anchor = { top: number; right: number };
+
+const anchorOf = (button: HTMLElement | null): Anchor | null => {
+  const rect = button?.getBoundingClientRect();
+  return rect ? { top: rect.bottom + 8, right: Math.max(12, window.innerWidth - rect.right) } : null;
+};
+
+/** True while a dialog (e.g. Remove member?) is open over the popover, so clicks and Escape go to it. */
+const modalOpen = () => !!document.querySelector('[aria-modal="true"]');
+
+/**
+ * Invite to Collab (owners) or People (members): a dark rounded square, drawn like the Canopy mark,
+ * that opens the workspace's people (invite form, pending invites, members) in a popover.
+ */
+function CollabButton({ size }: { size: number }) {
+  const { workspace } = useWorkspace();
+  const owner = workspace?.role === "owner";
+  const copy = peopleCopy(workspace, owner);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const open = !!anchor;
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setAnchor(null);
+    const follow = () => setAnchor(anchorOf(buttonRef.current));
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (buttonRef.current?.contains(target) || panelRef.current?.contains(target) || modalOpen()) return;
+      close();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || modalOpen()) return;
+      close();
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", follow);
+    window.addEventListener("scroll", follow, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", follow);
+      window.removeEventListener("scroll", follow, true);
+    };
+  }, [open]);
+
+  if (!workspace) return null;
+
+  return (
+    <>
+      <Tooltip side="bottom" content={copy.title} disabled={open}>
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-label={copy.title}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setAnchor(open ? null : anchorOf(buttonRef.current))}
+          // The Canopy mark's corner is about 31% of its side.
+          style={{ width: size, height: size, borderRadius: Math.round(size * 0.31) }}
+          className="inline-flex shrink-0 items-center justify-center bg-ink text-canvas shadow-soft hl-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {owner ? <UserPlus className="size-4" strokeWidth={2.2} /> : <Users className="size-4" strokeWidth={2.2} />}
+        </button>
+      </Tooltip>
+      {anchor &&
+        createPortal(
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-label={copy.title}
+            style={{ top: anchor.top, right: anchor.right }}
+            className="fixed z-[70] flex max-h-[calc(100vh-5rem)] w-[400px] max-w-[calc(100vw-1.5rem)] origin-top-right animate-pop-in flex-col rounded-xl border border-line bg-surface shadow-pop"
+          >
+            <div className="px-4 pt-4 pb-3">
+              <h2 className="text-[14px] font-semibold tracking-tight">{copy.title}</h2>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{copy.description}</p>
+            </div>
+            {/* Mounted only while open, so it always starts from fresh data. */}
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+              <People workspace={workspace} owner={owner} />
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }

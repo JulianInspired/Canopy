@@ -18,6 +18,7 @@
   /* Lines */
   --color-line: #e8e6e1; /* warm stone borders */
   --color-line-soft: #efede8;
+  --color-line-strong: #dcd9d2; /* hovered card edges */
   --color-grid: rgb(217 214 206 / 0.75); /* notebook dots, 75% opacity */
 
   /* Type */
@@ -70,6 +71,7 @@
   /* Depth */
   --shadow-soft: 0 2px 12px rgba(0, 0, 0, 0.04);
   --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.03), 0 8px 28px rgba(0, 0, 0, 0.06);
+  --shadow-lift-hover: 0 1px 3px rgba(0, 0, 0, 0.05), 0 12px 36px rgba(0, 0, 0, 0.1); /* the sidebar card, hovered */
   --shadow-pop: 0 2px 6px rgba(31, 31, 30, 0.05), 0 16px 48px rgba(31, 31, 30, 0.12);
   --shadow-asset: 0 1px 3px rgba(0, 0, 0, 0.05), 0 12px 40px rgba(0, 0, 0, 0.08);
 

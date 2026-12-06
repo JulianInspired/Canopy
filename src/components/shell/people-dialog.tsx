@@ -19,32 +19,38 @@ import { cn, errorMessage, timeAgo } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Title and explainer for the people list, shared by the sidebar's dialog and the top-right popover. */
+export function peopleCopy(workspace: Workspace | null, owner: boolean) {
+  return owner
+    ? {
+        title: "Invite to Collab",
+        description: "Anyone who has signed in to Canopy before joins right away. Everyone else joins the first time they sign in with Google.",
+      }
+    : {
+        title: "People",
+        description: `Everyone in ${workspace?.name ?? "this workspace"}. Only owners can invite or remove people.`,
+      };
+}
+
 /**
  * Invite to Collab: who's in the workspace. Owners also invite people (migration 012), who are then
  * emailed by Canopy when Resend is set up, or else from a Gmail draft. Owners cancel invites and remove members.
+ * Opened from the workspace switcher; the icon next to your photo opens the same list as a popover (account-menu.tsx).
  */
 export function PeopleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { workspace } = useWorkspace();
   const owner = workspace?.role === "owner";
+  const copy = peopleCopy(workspace, owner);
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      size="lg"
-      title={owner ? "Invite to Collab" : "People"}
-      description={
-        owner
-          ? "Anyone who has signed in to Canopy before joins right away. Everyone else joins the first time they sign in with Google."
-          : `Everyone in ${workspace?.name ?? "this workspace"}. Only owners can invite or remove people.`
-      }
-    >
+    <Modal open={open} onClose={onClose} size="lg" title={copy.title} description={copy.description}>
       {/* Mounted only while open, so it always starts from fresh data. */}
       {workspace && <People workspace={workspace} owner={owner} />}
     </Modal>
   );
 }
 
-function People({ workspace, owner }: { workspace: Workspace; owner: boolean }) {
+/** The invite form (owners), pending invites (owners) and members. Loads fresh data each time it mounts. */
+export function People({ workspace, owner }: { workspace: Workspace; owner: boolean }) {
   const db = getSupabaseBrowser();
   const ws = useWorkspace();
   const toast = useToast();
@@ -362,7 +368,7 @@ function inviteSummary(results: InviteResult[], workspaceName: string): string {
 
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
-    <section className="mt-5">
+    <section className="mt-5 first:mt-0">
       <h3 className="mb-2 text-[11px] font-medium tracking-wide text-faint uppercase">
         {title} · {count}
       </h3>
