@@ -5,9 +5,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { CREATIVES_BUCKET } from "@/lib/env";
 import type {
   ActivityItem,
+  ActivityKind,
   Approval,
   ApprovalDecision,
   Asset,
+  AssetStatus,
   AssetVersion,
   AssetWithVersions,
   CanvasItem,
@@ -691,4 +693,86 @@ export async function resetRequestKey(db: DB, workspaceId: string): Promise<stri
   ) as Array<{ request_key: string }>;
   if (!updated.length) throw new Error("Only the workspace owner can reset the link");
   return updated[0].request_key;
+}
+
+// ---------------------------------------------------------------------------
+// Fern (the homepage assistant): what she reads besides the project list
+// ---------------------------------------------------------------------------
+/** How far back Fern reads the activity log. */
+export const FERN_WINDOW_DAYS = 14;
+
+/** A creative someone is waiting on: in review, changes requested, or blocked. */
+export interface FernCreative {
+  id: string;
+  title: string;
+  status: AssetStatus;
+  project_id: string;
+  updated_at: string;
+}
+
+export interface FernActivity {
+  id: number;
+  project_id: string;
+  asset_id: string | null;
+  actor_id: string | null;
+  kind: ActivityKind;
+  meta: Record<string, unknown>;
+  created_at: string;
+  asset: { id: string; title: string } | null;
+}
+
+/** A request nobody has accepted or declined yet. */
+export interface FernRequest {
+  id: string;
+  title: string;
+  team: ProjectTeam | null;
+  needed_by: string | null;
+  requester_id: string | null;
+  requester_name: string;
+  created_at: string;
+}
+
+export interface FernData {
+  creatives: FernCreative[];
+  activity: FernActivity[];
+  requests: FernRequest[];
+}
+
+/**
+ * Everything Fern needs that the workspace provider doesn't already hold.
+ * Creatives and activity cover the whole workspace (Fern narrows them to the
+ * team's projects); requests follow the team like the inbox does.
+ */
+export async function loadFernData(db: DB, workspaceId: string, team: ProjectTeam | null): Promise<FernData> {
+  const since = new Date(Date.now() - FERN_WINDOW_DAYS * 86_400_000).toISOString();
+  let requests = db
+    .from("requests")
+    .select("id, title, team, needed_by, requester_id, requester_name, created_at")
+    .eq("workspace_id", workspaceId)
+    .eq("status", "new");
+  if (team) requests = requests.or(`team.eq.${team},team.is.null`);
+
+  const [creatives, activity, open] = await Promise.all([
+    db
+      .from("assets")
+      .select("id, title, status, project_id, updated_at, project:projects!inner(workspace_id)")
+      .eq("project.workspace_id", workspaceId)
+      .in("status", ["in_review", "changes_requested", "blocked"])
+      .order("updated_at", { ascending: true })
+      .limit(1000),
+    db
+      .from("activity")
+      .select("id, project_id, asset_id, actor_id, kind, meta, created_at, asset:assets(id, title), project:projects!inner(workspace_id)")
+      .eq("project.workspace_id", workspaceId)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    requests.order("created_at", { ascending: false }).limit(200),
+  ]);
+
+  return {
+    creatives: must(creatives) as FernCreative[],
+    activity: must(activity) as FernActivity[],
+    requests: must(open) as FernRequest[],
+  };
 }

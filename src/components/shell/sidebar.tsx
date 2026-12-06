@@ -23,6 +23,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { openAssistant, useAssistant, useAssistantShortcut } from "@/components/assistant/assistant-panel";
+import { FernMark } from "@/components/fern/fern-mark";
 import { useWorkspace } from "@/components/providers/workspace";
 import { ASK_CANOPY_ENABLED } from "@/lib/assistant/protocol";
 import { useNewRequestCount, useRequestPanel } from "@/components/requests/request-panel";
@@ -158,7 +159,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
     >
       {/* Brand + collapse */}
       <div className={cn("flex h-14 shrink-0 items-center", collapsed ? "justify-center" : "justify-between pr-2 pl-4")}>
-        <Link href="/dashboard" aria-label="Canopy home">
+        <Link href="/home" aria-label="Canopy home">
           {collapsed ? <LogoMark /> : <Logo />}
         </Link>
         {!collapsed && (
@@ -268,9 +269,14 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       )}
 
       <nav className={cn("min-h-0 flex-1 overflow-y-auto pb-4", collapsed ? "px-2" : "px-3")}>
-        <RailLink href="/dashboard" active={pathname === "/dashboard"} collapsed={collapsed} icon={<Presentation className="size-4" />}>
-          Whiteboard
+        <RailLink href="/home" active={pathname === "/home"} collapsed={collapsed} icon={<FernMark className="size-4" />}>
+          Fern
         </RailLink>
+        <div className="mt-0.5">
+          <RailLink href="/dashboard" active={pathname === "/dashboard"} collapsed={collapsed} icon={<Presentation className="size-4" />}>
+            Whiteboard
+          </RailLink>
+        </div>
         <div className="mt-0.5">
           <RailLink href="/tasks" active={pathname === "/tasks"} collapsed={collapsed} icon={<ListChecks className="size-4" />}>
             Tasks

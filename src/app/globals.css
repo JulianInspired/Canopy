@@ -36,6 +36,12 @@
   --color-inspired: #e5682e;
   --color-inspired-wash: rgb(229 104 46 / 0.22);
 
+  /* Fern, the homepage assistant: a fern green, only on her page and mark */
+  --color-fern: #3d7a4f;
+  --color-fern-ink: #2b6340;
+  --color-fern-soft: #e6f0e3;
+  --color-fern-wash: rgb(61 122 79 / 0.13);
+
   /* Status colors: bright fill, text-on-fill (-on), readable text on light
      backgrounds (-ink) and a light tint (-soft). */
   --color-status-draft: #ffd60a;
@@ -73,6 +79,16 @@
   --animate-slide-up: slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-pin-drop: pin-drop 260ms cubic-bezier(0.3, 1.4, 0.5, 1);
 
+  /* Fern: words settle in, notes rise, new ones glow green and fade. */
+  --animate-fern-word: fern-word 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fern-note: fern-note 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fern-new: fern-new 3200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-fern-flash: fern-flash 2400ms ease-out both;
+  --animate-fern-sway: fern-sway 5s ease-in-out infinite alternate;
+  --animate-fern-dot: fern-dot 1.2s ease-in-out infinite;
+  --animate-fern-chip: fern-chip 14s ease-out forwards;
+  --animate-fern-ring: fern-ring 1.6s ease-out infinite;
+
   @keyframes fade-in {
     from {
       opacity: 0;
@@ -99,6 +115,94 @@
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+  @keyframes fern-word {
+    from {
+      opacity: 0;
+      transform: translateY(0.35em);
+      filter: blur(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+  @keyframes fern-note {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fern-new {
+    0% {
+      opacity: 0;
+      transform: translateY(10px);
+      background-color: var(--color-fern-wash);
+    }
+    12% {
+      opacity: 1;
+      transform: none;
+      background-color: var(--color-fern-wash);
+    }
+    55% {
+      background-color: var(--color-fern-wash);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+  @keyframes fern-flash {
+    0%,
+    40% {
+      background-color: var(--color-fern-wash);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+  @keyframes fern-sway {
+    from {
+      transform: rotate(-5deg);
+    }
+    to {
+      transform: rotate(4deg);
+    }
+  }
+  @keyframes fern-dot {
+    0%,
+    80%,
+    100% {
+      opacity: 0.25;
+      transform: translateY(0);
+    }
+    40% {
+      opacity: 1;
+      transform: translateY(-3px);
+    }
+  }
+  @keyframes fern-chip {
+    0%,
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes fern-ring {
+    from {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.45);
     }
   }
   @keyframes pin-drop {

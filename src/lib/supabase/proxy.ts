@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_KEY, SUPABASE_URL, isSupabaseConfigured } from "@/lib/env";
 import { safeNextPath } from "@/lib/utils";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/projects", "/tasks", "/requests", "/request"];
+const PROTECTED_PREFIXES = ["/home", "/dashboard", "/projects", "/tasks", "/requests", "/request"];
 
 /** Refreshes the Supabase session cookie and guards app routes. */
 export async function updateSession(request: NextRequest) {

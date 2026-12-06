@@ -22,7 +22,7 @@ export function cn(...classes: Array<string | false | null | undefined>): string
  * newlines and read `\` as `/`: `/\t/evil.com` looks like a path but goes to
  * evil.com. What comes back is the parsed path, so it can't change on the way.
  */
-export function safeNextPath(next: string | null | undefined, fallback = "/dashboard"): string {
+export function safeNextPath(next: string | null | undefined, fallback = "/home"): string {
   if (!next?.startsWith("/")) return fallback;
   const base = "http://canopy.invalid";
   let url: URL;

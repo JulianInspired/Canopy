@@ -9,5 +9,5 @@ export default async function Home() {
   if (!isSupabaseConfigured) return <SetupNotice />;
   const supabase = await createSupabaseServer();
   const { data } = await supabase.auth.getClaims();
-  redirect(data?.claims?.sub ? "/dashboard" : "/login");
+  redirect(data?.claims?.sub ? "/home" : "/login");
 }
