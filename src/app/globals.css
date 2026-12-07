@@ -52,11 +52,19 @@
   --color-fern-wash: rgb(61 122 79 / 0.13);
 
   /* Status colors: bright fill, text-on-fill (-on), readable text on light
-     backgrounds (-ink) and a light tint (-soft). Idle is the quiet grey for work
-     that hasn't begun (a project's Not started), so colour is kept for things
-     that are moving or need attention. */
+     backgrounds (-ink) and a light tint (-soft).
+     Each colour means one thing, for projects and canvases alike:
+       light grey  not started (idle)        dark grey  on hold (paused)
+       yellow      underway: In progress, Draft
+       blue        In review                 orange     Changes requested, due soon
+       red         act now: Blocked, overdue, Urgent priority
+       green       done: Completed, Approved
+     Priority is drawn as bars, not colour, and a team only ever shows as a small
+     dot by its name. Inspired Orange is the brand accent for tabs and "today". */
   --color-status-idle: #b8b5ac;
   --color-status-idle-on: #1f1f1e;
+  --color-status-paused: #646b78; /* white text on it: 5.4:1 */
+  --color-status-paused-on: #ffffff;
   --color-status-draft: #ffd60a;
   --color-status-draft-on: #1f1f1e;
   --color-status-draft-ink: #8a6d00;

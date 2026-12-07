@@ -387,7 +387,7 @@ export function MemberProof({
         className="h-full"
         title="Project not found"
         action={
-          <Link href="/dashboard">
+          <Link href="/projects">
             <Button>Back to projects</Button>
           </Link>
         }

@@ -71,21 +71,26 @@ export const STATUS_META: Record<AssetStatus, { label: string; dot: string; pill
   },
 };
 
-/** Project (Tasks list) statuses reuse the bright palette: grey, yellow, blue, red, green. */
+/**
+ * Project statuses share the canvas palette, so a colour means the same thing
+ * everywhere (the full key is in globals.css): light grey not started, yellow
+ * underway, blue in review, dark grey paused, green done.
+ */
 export const PROJECT_STATUS_META: Record<ProjectStatus, { label: string; dot: string; pill: string }> = {
   // Not started is a quiet grey: nothing is wrong yet, so it shouldn't look like an alert.
-  // (It was Inspired Orange, which also meant Changes requested, High priority and Marketing,
-  // and white on that orange was only 3.3:1.)
   not_started: { label: "Not started", dot: "bg-status-idle", pill: "bg-status-idle text-status-idle-on" },
   in_progress: { label: "In progress", dot: "bg-status-draft", pill: "bg-status-draft text-status-draft-on" },
   in_review: { label: "In review", dot: "bg-status-review", pill: "bg-status-review text-status-review-on" },
-  on_hold: { label: "On hold", dot: "bg-status-blocked", pill: "bg-status-blocked text-status-blocked-on" },
+  // On hold is paused on purpose, not broken, so it's a darker grey rather than alarm red.
+  on_hold: { label: "On hold", dot: "bg-status-paused", pill: "bg-status-paused text-status-paused-on" },
   done: { label: "Completed", dot: "bg-status-approved", pill: "bg-status-approved text-status-approved-on" },
 };
 
 /**
  * Teams get a coloured dot each. Marketing is Inspired Orange and Operations
- * yellow by choice (yellow is also the In progress status).
+ * yellow by choice. They share hues with statuses, so a team only ever shows as
+ * a small dot beside its name (or the sidebar's lettered badge), never as a
+ * filled pill, and can't be mistaken for one.
  * `on` is the text colour for a letter drawn on the team colour (the sidebar's
  * team badge): light colours need dark text.
  */
@@ -97,12 +102,15 @@ export const TEAM_META: Record<ProjectTeam, { label: string; dot: string; hex: s
   catman: { label: "Cat. Man", dot: "bg-[#ff69b4]", hex: "#ff69b4", on: "text-ink" },
 };
 
-/** Priorities use soft fills so they never compete with the solid status pills. */
-export const PRIORITY_META: Record<ProjectPriority, { label: string; pill: string; rank: number }> = {
-  urgent: { label: "Urgent", pill: "bg-status-blocked-soft text-status-blocked-ink", rank: 4 },
-  high: { label: "High", pill: "bg-status-changes-soft text-status-changes-ink", rank: 3 },
-  medium: { label: "Medium", pill: "bg-status-draft-soft text-status-draft-ink", rank: 2 },
-  low: { label: "Low", pill: "bg-hover text-muted", rank: 1 },
+/**
+ * Priorities are drawn as signal bars (PriorityIcon), not colours, so yellow
+ * and orange only ever mean a status. `rank` also counts the lit bars.
+ */
+export const PRIORITY_META: Record<ProjectPriority, { label: string; rank: number }> = {
+  urgent: { label: "Urgent", rank: 4 },
+  high: { label: "High", rank: 3 },
+  medium: { label: "Medium", rank: 2 },
+  low: { label: "Low", rank: 1 },
 };
 
 /** A YYYY-MM-DD date as a local calendar day (never shifted by time zones). */
@@ -156,6 +164,15 @@ export function dayFromNumber(n: number): string {
   const date = new Date(n * 86_400_000);
   const pad = (v: number) => String(v).padStart(2, "0");
   return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+/**
+ * Completed and on-hold projects never show their due date as late or close:
+ * nothing is expected of them right now (the same rule Fern and the overdue
+ * counts use). Pass this as `done` to dueTone and DueDatePicker.
+ */
+export function deadlinePaused(status: ProjectStatus): boolean {
+  return status === "done" || status === "on_hold";
 }
 
 /** Text colour for a due date: red when overdue, orange when due within two days. */

@@ -1,18 +1,18 @@
 "use client";
 
 import {
+  Activity,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   Download,
+  FolderOpen,
   Inbox,
-  ListChecks,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
   Plus,
-  Presentation,
   Sparkles,
   Trash2,
   UserPlus,
@@ -238,17 +238,14 @@ export function Sidebar({
       )}
 
       <nav className={cn("min-h-0 flex-1 overflow-y-auto pb-4", collapsed ? "px-2" : "px-3")}>
+        {/* Pages are named for what's on them: Home is Fern's briefing for you; Projects holds every
+            project as a list, board, timeline, calendar or gallery; Activity is the workspace feed. */}
         <RailLink href="/home" active={pathname === "/home"} collapsed={collapsed} icon={<FernMark className="size-4" />}>
-          Fern
+          Home
         </RailLink>
         <div className="mt-0.5">
-          <RailLink href="/dashboard" active={pathname === "/dashboard"} collapsed={collapsed} icon={<Presentation className="size-4" />}>
-            Whiteboard
-          </RailLink>
-        </div>
-        <div className="mt-0.5">
-          <RailLink href="/tasks" active={pathname === "/tasks"} collapsed={collapsed} icon={<ListChecks className="size-4" />}>
-            Tasks
+          <RailLink href="/projects" active={pathname === "/projects"} collapsed={collapsed} icon={<FolderOpen className="size-4" />}>
+            Projects
           </RailLink>
         </div>
         <div className="group/request relative mt-0.5">
@@ -272,6 +269,11 @@ export function Sidebar({
               <Plus className="size-3.5" />
             </button>
           )}
+        </div>
+        <div className="mt-0.5">
+          <RailLink href="/activity" active={pathname === "/activity"} collapsed={collapsed} icon={<Activity className="size-4" />}>
+            Activity
+          </RailLink>
         </div>
 
         {ASK_CANOPY_ENABLED && (
@@ -455,7 +457,7 @@ export function Sidebar({
         confirmLabel="Create workspace"
         onSubmit={async (name) => {
           await ws.createWorkspace(name);
-          router.push("/dashboard");
+          router.push("/projects");
         }}
       />
       <PromptDialog

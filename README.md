@@ -11,13 +11,14 @@ Setup instructions are in **[SETUP.md](SETUP.md)**. The full database schema is 
 | Route | What it is |
 | --- | --- |
 | `/login` | Continue with Google (`?next=` returns you where you were) |
-| `/dashboard` | **Whiteboard**: project cards for the current team (or all teams) with search, filters (status, assignee, priority, due, folder, team) and sorting, beside an activity feed of who did what across the workspace |
+| `/home` | **Home**: Fern's briefing for you (what's due, what's late, what's waiting on you) |
+| `/projects` | **Projects**: every project with status, priority, start and due dates and assignee, in five views. **List** (grouped by status). **Board** (Kanban, drag between statuses). **Timeline** (Gantt, drag bars to reschedule). **Calendar** (month grid; drag bars to move them, drop projects from the "No due date" tray onto a day, + on a day adds one due then). **Gallery** (project cards with their latest upload, plus their own search, filters for status, assignee, priority, due, folder and team, and sorting). The chosen view is remembered per device. `?project=<id>` opens a project's brief and canvas links; `?view=gallery` (or `list`, `board`, `timeline`, `calendar`) picks the view |
+| `/activity` | **Activity**: who did what across the workspace, newest first |
 | `/requests` | **Requests** inbox: design requests from the Request form. Accept one to make it a project, or decline it. **Embed form** gives a link and iframe code for other sites |
 | `/request` | The Request form on its own; Canopy shows it in a pop-up iframe (`?in=panel`) |
 | `/embed/request/[key]` | Public Request form for other sites to embed (`[key]` is the workspace's private request key) |
-| `/tasks` | **Tasks**: every project with status, priority, start and due dates and assignee, as a List, a Board (Kanban, drag between statuses), a Timeline (Gantt, drag bars to reschedule) or a Calendar (month grid; drag bars to move them, drop projects from the "No due date" tray onto a day, + on a day adds one due then); `?project=<id>` opens its brief and canvas links |
 | `/projects/[id]` | **Canvas** tab: every canvas in the project. Drop or paste files for new ones, **+** for a blank canvas, drop onto a card for a new version |
-| `/projects/[id]/board` | **Board**: drag creatives between Draft → In Review → Changes Requested → Approved |
+| `/projects/[id]/board` | **Review**: drag canvases between Draft → In Review → Changes Requested → Blocked → Approved |
 | `/projects/[id]/brief` | **Brief**: autosaving project notes, the project's task details, and an approval breakdown |
 | `/projects/[id]/activity` | **Activity**: timeline, plus an approvals log with reviewer identity and time |
 | `/projects/[id]/creatives/[assetId]` | Full-screen canvas: images and text labels with pins (`?pin=` deep-links to a pin, `?v=` to a version). The URL keeps the original `creatives` name so old links work |
@@ -29,13 +30,31 @@ Setup instructions are in **[SETUP.md](SETUP.md)**. The full database schema is 
 | `/api/invites/email` | Invite to Collab: emails the people an owner just invited, through Resend |
 | `/auth/callback`, `/auth/signout` | OAuth return leg and sign-out |
 | `/demo` | Sample-data canvas preview (development only) |
-| `/demo/tasks` | Sample-data Tasks preview, all three views (development only) |
+| `/demo/tasks` | Sample-data Projects preview: List, Board, Timeline and Calendar (development only) |
 
-**Teams.** Projects belong to a team: Retail, EComm, Operations, Marketing or Cat. Man (migrations 007 and 011). The workspace switcher picks a team, and the Whiteboard, Tasks and sidebar then show only that team's projects (All teams shows everything). The choice is remembered per device. The sidebar groups projects by status (drag a project onto another status to change it), and the Tasks timeline has status chips that double as its colour legend and filter.
+`/tasks` and `/dashboard` were the Tasks page and the Whiteboard before they became views of Projects. They redirect there (`next.config.ts`), so old links and bookmarks still work.
+
+**Names.** Pages are named for what's on them, and each thing has one home: **Home** (Fern's briefing; Fern is still the name of the assistant on it), **Projects** (every view of every project), **Requests** and **Activity**. A project's own tabs are **Canvas**, **Review** (canvases by review status), **Brief** and **Activity**.
+
+**Colours.** Each colour means one thing, for projects and canvases alike (the key is at the top of `globals.css`):
+
+| Colour | Means |
+| --- | --- |
+| Light grey | Not started |
+| Dark grey | On hold (paused on purpose) |
+| Yellow | Underway: In progress, Draft |
+| Blue | In review |
+| Orange | Changes requested, due within two days |
+| Red | Act now: Blocked, overdue, Urgent priority |
+| Green | Done: Completed, Approved |
+
+Priority is drawn as signal bars (one, two or three for Low, Medium and High; Urgent is a red square with an exclamation mark), so yellow and orange only ever mean a status. A team shows as a small coloured dot by its name, never as a filled pill. Inside a status group of the List view, the status column is a dot and a word rather than a solid pill, since the group heading already says it. On-hold and completed projects never show their due date as late or close.
+
+**Teams.** Projects belong to a team: Retail, EComm, Operations, Marketing or Cat. Man (migrations 007 and 011). The workspace switcher picks a team, and Projects, Activity and the sidebar then show only that team's projects (All teams shows everything). The choice is remembered per device. The sidebar groups projects by status (drag a project onto another status to change it), and the Projects timeline has status chips that double as its colour legend and filter.
 
 **Sidebar.** It remembers whether you left it expanded or collapsed (per device). In the project list, only **In progress** starts open on each page load; the other status groups start folded, and you can open them as needed. Hovering the card lifts it slightly.
 
-**Phones and installing.** Below 768px wide the sidebar gives way to a top bar (team switcher, Invite to Collab, your photo) and bottom tabs: Home, Tasks, **+** (new request), Requests and Projects. **Projects** (`/projects`) lists the team's projects by status, with only In progress open; its **⋯** changes a project's status. Tasks shows the List view on phones, two lines per project. Holding a finger on anything with a right-click menu opens that menu (`shell/touch.ts`); the project Board's menu also has **Move to** for each review status, since phones can't drag. Canopy is installable: `app/manifest.ts` and the icons (from `scripts/generate-app-icons.mjs`, which draws them from the logo) let people add it to the iPhone home screen (Safari → Share → **Add to Home Screen**) or install it from Chrome. **Install Canopy** sits at the bottom of the sidebar and in your photo's menu (`shell/install.tsx`), until Canopy runs as an installed app: in Chrome and Edge it opens the browser's own install prompt (caught early by a tiny script in `app/layout.tsx`); in Safari, on iPhone, on Android and in Firefox it shows that browser's steps. A one-time hint above the phone tabs says the same; dismissing it is remembered per device.
+**Phones and installing.** Below 768px wide the sidebar gives way to a top bar (team switcher, Invite to Collab, your photo) and bottom tabs: Home, Projects, **+** (new request), Requests and Activity. Projects offers the List view (two lines per project) and the Gallery on phones; the board, timeline and calendar need room and dragging. Holding a finger on anything with a right-click menu opens that menu (`shell/touch.ts`); the project Review tab's menu also has **Move to** for each review status, since phones can't drag. Canopy is installable: `app/manifest.ts` and the icons (from `scripts/generate-app-icons.mjs`, which draws them from the logo) let people add it to the iPhone home screen (Safari → Share → **Add to Home Screen**) or install it from Chrome. **Install Canopy** sits at the bottom of the sidebar and in your photo's menu (`shell/install.tsx`), until Canopy runs as an installed app: in Chrome and Edge it opens the browser's own install prompt (caught early by a tiny script in `app/layout.tsx`); in Safari, on iPhone, on Android and in Firefox it shows that browser's steps. A one-time hint above the phone tabs says the same; dismissing it is remembered per device.
 
 **Reviewing on a phone.** A canvas (and a share link) fills the screen: pinch to zoom, drag to look around, double-tap to zoom in on a spot or back out to fit. Taps only drop pins while **Comment** is on in the bar under the canvas, so looking around never leaves stray pins; the new comment is written in a box docked at the bottom. The comments list rises as a sheet over the lower half (tap the speech bubble, or tap a pin to open its thread); pull its handle down or tap the design to close it, and the pin you're on slides into the part still showing. **Approve** sits in the same bar, with Request changes in its menu. Copy link, feedback summary, Share and Show pins are in the header's **⋯**, along with Previous / Next canvas. Moving and adding images stays on computers. On phones every text box types at 16px, so iPhone doesn't zoom the page when you tap into one. Not built yet: push notifications (ROADMAP step 7).
 
@@ -45,9 +64,9 @@ Setup instructions are in **[SETUP.md](SETUP.md)**. The full database schema is 
 
 **Ask Canopy** (parked 2026-12-05: hidden while `ASK_CANOPY_ENABLED` in `src/lib/assistant/protocol.ts` is false). A chat panel on the right (sidebar → **Ask Canopy**, the sparkle on the full-screen canvas, or ⌘J / Ctrl+J). People ask about deadlines, open feedback, requests, recent activity or who is on what; Claude looks it up with Canopy's tools and answers with links. It can also turn a description typed in plain words into a new project or a design request with the right fields filled in, update a project (status, priority, team, dates, assignee), or set a canvas's review status, but only after the person presses **Confirm** on a card showing the change. Lookups and changes run in `/api/assistant` with the person's own Supabase session, so Row Level Security applies as everywhere else. The agent itself (Claude Opus 5.5 on Anthropic's Managed Agents) is defined in `agents/ask-canopy/` and created with `scripts/setup-ask-canopy.mjs`; each chat has a spend cap. Setup, cost and data notes are in SETUP.md. The chat keeps streaming while you move between pages, and lasts for the browser tab.
 
-**Whiteboard activity feed.** `dashboard-activity.tsx` merges the activity log (canvas uploads, pins, replies, status changes and approvals, plus changes to a project's status, assignee, due date and priority) with new projects and requests coming in, accepted and declined. Entries are grouped by day with each person's name and the time. It follows the team filter, can be narrowed to one kind of event or one person, and refreshes every minute and when you come back to the tab. Projects one person creates in a burst (an import) collapse into one row. Project changes and request decisions need migration 010; quick changes by one person within 10 minutes fold into one entry, and changes made outside the app (scripts, the Supabase dashboard) aren't logged.
+**Activity feed.** The Activity page (`dashboard-activity.tsx`, once the Whiteboard's side column) merges the activity log (canvas uploads, pins, replies, status changes and approvals, plus changes to a project's status, assignee, due date and priority) with new projects and requests coming in, accepted and declined. Entries are grouped by day with each person's name and the time. It follows the team filter, can be narrowed to one kind of event or one person, and refreshes every minute and when you come back to the tab. Projects one person creates in a burst (an import) collapse into one row. Project changes and request decisions need migration 010; quick changes by one person within 10 minutes fold into one entry, and changes made outside the app (scripts, the Supabase dashboard) aren't logged.
 
-**Right-click menus.** Projects (sidebar, Whiteboard, every Tasks view), folders (sidebar), canvas cards (Canvas and Board tabs) and items on a canvas each have a right-click menu with their actions: open, copy link, rename, mark complete, move, delete, and on a canvas enlarge, copy image, replace, edit text, bring to front, send to back. Empty canvas space offers Add text here and Fit to screen. Shift + right-click, and right-clicking in a text field, still give the browser's own menu. Project actions live in `shell/project-actions.tsx` and canvas actions in `project/canvas-actions.tsx`, so the "⋯" menus and right-click menus stay the same.
+**Right-click menus.** Projects (sidebar and every Projects view), folders (sidebar), canvas cards (Canvas and Review tabs) and items on a canvas each have a right-click menu with their actions: open, copy link, rename, mark complete, move, delete, and on a canvas enlarge, copy image, replace, edit text, bring to front, send to back. Empty canvas space offers Add text here and Fit to screen. Shift + right-click, and right-clicking in a text field, still give the browser's own menu. Project actions live in `shell/project-actions.tsx` and canvas actions in `project/canvas-actions.tsx`, so the "⋯" menus and right-click menus stay the same.
 
 ## Folder structure
 
@@ -60,7 +79,7 @@ src/
   proxy.ts                   Session refresh + route guard (Next 16's renamed middleware)
   app/
     (app)/                   Signed-in shell with the left sidebar
-      dashboard/
+      home/, projects/, requests/, activity/
       projects/[id]/         Project header + subtle tabs (layout) and the four tabs
     (proof)/                 Full-screen routes (no sidebar)
       projects/[id]/creatives/[assetId]/
@@ -71,7 +90,8 @@ src/
     ui/                      Button, Modal, Menu, Avatar, StatusPill/Select, Toast, dialogs…
     shell/                   AppShell, Sidebar (workspaces · projects by status), phone top bar and tabs, long-press menus (touch.ts), Install Canopy (install.tsx) and the phone install hint, AccountMenu (Invite to Collab icon and popover + your photo, top right), PeopleDialog (Invite to Collab, members), Logo
     providers/               Workspace, Project (assets, live sync, uploads), Uploads tray
-    project/                 Gallery, Board, Brief, Activity, ShareDialog, ProjectFrame
+    project/                 Gallery (Canvas tab), Board (Review tab), Brief, Activity, ShareDialog, ProjectFrame
+    tasks/                   The Projects page: TaskList (header, views), List, Board, Timeline, Calendar, Gallery, the shared pickers (fields.tsx: status, priority bars, team, assignee, dates)
     proof/                   PageCanvas (images, labels, pins, zoom/pan, pinch), ProofWorkspace, CommentsPanel, phone review (sheet, composer, bar), MemberProof, page thumbnails
     share/                   ShareView (guest gallery and canvas, sign-in gate)
     requests/                RequestForm (liquid glass), ReferenceImages, RequestPanel (pop-up iframe), RequestsInbox, AttachmentViewer
@@ -124,7 +144,7 @@ src/
 | ⌘/Ctrl + Z | Undo the last canvas edit: moving, resizing, layer order, label text and style, adding or deleting. Each canvas keeps its own history while it's open |
 | ⇧⌘Z / Ctrl + Shift + Z / Ctrl + Y | Redo |
 
-Undo also works outside the canvas: ⌘/Ctrl + Z undoes project edits made in Tasks, the sidebar or a project page (name, status, priority, team, dates, assignee, folder and order). A toast says what was undone. While you're typing in a field, the keys are left to that field. Not undoable: creating or deleting projects, folders and canvases, comments, approvals, new versions, deleting an image that has comment pins, and brief text (the brief box has the browser's own undo).
+Undo also works outside the canvas: ⌘/Ctrl + Z undoes project edits made in Projects, the sidebar or a project page (name, status, priority, team, dates, assignee, folder and order). A toast says what was undone. While you're typing in a field, the keys are left to that field. Not undoable: creating or deleting projects, folders and canvases, comments, approvals, new versions, deleting an image that has comment pins, and brief text (the brief box has the browser's own undo).
 
 ## Scripts
 

@@ -5,6 +5,14 @@ const nextConfig: NextConfig = {
   // Realtime, so there is no static shell worth prerendering. We opt out of
   // Cache Components and render dynamically (the pre-16 model).
   cacheComponents: false,
+  // Tasks and the Whiteboard are now views of one Projects page. Old links and
+  // bookmarks still land in the right place; query strings (?project=) carry over.
+  async redirects() {
+    return [
+      { source: "/tasks", destination: "/projects", permanent: false },
+      { source: "/dashboard", destination: "/projects?view=gallery", permanent: false },
+    ];
+  },
   // No other site may show Canopy in a frame (so it can't be dressed up to
   // trick a signed-in person into clicking). Two exceptions: Canopy's own
   // Request pop-up may frame /request (it acts with your session, so no one

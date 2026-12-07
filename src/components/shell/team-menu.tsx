@@ -68,7 +68,7 @@ export function TeamMenuItems() {
                 key={w.id}
                 onSelect={() => {
                   ws.selectWorkspace(w.id);
-                  router.push("/dashboard");
+                  router.push("/projects");
                 }}
               >
                 {w.name}

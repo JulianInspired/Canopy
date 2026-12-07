@@ -547,8 +547,8 @@ function Agenda({ overdue, upcoming, members, now, delay }: { overdue: Project[]
           })
         )}
         {total > AGENDA_ROWS && (
-          <Link href="/tasks" className="mt-2 inline-block text-[12.5px] font-medium text-muted hl-text">
-            {total - AGENDA_ROWS} more on Tasks
+          <Link href="/projects" className="mt-2 inline-block text-[12.5px] font-medium text-muted hl-text">
+            {total - AGENDA_ROWS} more in Projects
           </Link>
         )}
       </div>

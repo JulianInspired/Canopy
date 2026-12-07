@@ -36,7 +36,7 @@ export function useCanvasActions() {
   const versionInput = useRef<HTMLInputElement>(null);
   const versionTarget = useRef<string | null>(null);
 
-  const href = (asset: AssetWithVersions) => (project ? creativeHref(project.id, asset.id) : "/dashboard");
+  const href = (asset: AssetWithVersions) => (project ? creativeHref(project.id, asset.id) : "/projects");
 
   const copyImage = async (asset: AssetWithVersions) => {
     const latest = latestVersion(asset.versions);

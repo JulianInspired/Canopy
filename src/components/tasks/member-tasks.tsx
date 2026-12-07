@@ -12,8 +12,9 @@ import { useNow } from "@/lib/hooks";
 import { projectTopic, useLiveSync } from "@/lib/realtime";
 import { signPaths } from "@/lib/signed-urls";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
-import type { AssetWithVersions, ProjectPatch } from "@/lib/types";
+import type { AssetWithVersions, ProjectPatch, ProjectView } from "@/lib/types";
 import { errorMessage, TEAM_META, withDateOrder } from "@/lib/utils";
+import { TaskGallery } from "./task-gallery";
 import { TaskList, TaskPanel } from "./task-list";
 
 interface LoadedCanvases {
@@ -22,8 +23,8 @@ interface LoadedCanvases {
   urls: Record<string, string>;
 }
 
-/** The Tasks page for signed-in members: the workspace's projects, live. */
-export function MemberTasks({ initialOpen }: { initialOpen: string | null }) {
+/** The Projects page for signed-in members: the workspace's projects, live. */
+export function MemberTasks({ initialOpen, initialView }: { initialOpen: string | null; initialView?: ProjectView }) {
   const ws = useWorkspace();
   const actions = useProjectActions();
   const toast = useToast();
@@ -35,10 +36,10 @@ export function MemberTasks({ initialOpen }: { initialOpen: string | null }) {
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [canvases, setCanvases] = useState<LoadedCanvases | null>(null);
 
-  // Keep ?project= in the address bar so a task can be linked to directly.
+  // Keep ?project= in the address bar so a project's details can be linked to directly.
   const open = (id: string | null) => {
     setOpenId(id);
-    window.history.replaceState(null, "", id ? `/tasks?project=${id}` : "/tasks");
+    window.history.replaceState(null, "", id ? `/projects?project=${id}` : "/projects");
   };
 
   const projectKey = ws.projects.map((p) => p.id).join(",");
@@ -92,7 +93,7 @@ export function MemberTasks({ initialOpen }: { initialOpen: string | null }) {
     }
   };
 
-  if (ws.loading) return <PageLoader label="Loading tasks" />;
+  if (ws.loading) return <PageLoader label="Loading projects" />;
 
   const project = openId ? ws.projects.find((p) => p.id === openId) : undefined;
   const loaded = canvases && canvases.projectId === openId ? canvases : null;
@@ -128,6 +129,8 @@ export function MemberTasks({ initialOpen }: { initialOpen: string | null }) {
         })
       }
       trailing={<AccountMenu />}
+      gallery={(props) => <TaskGallery {...props} />}
+      initialView={initialView}
       panel={
         project && (
           <TaskPanel

@@ -84,7 +84,7 @@ export function WorkspaceProvider({ me, children }: { me: Profile; children: Rea
   const [storedTeam, storeTeam] = useStoredTeam();
   const team = storedTeam || null;
   const history = useUndo();
-  // Project edits from any page (Tasks, Whiteboard, sidebar, Brief) share one undo history.
+  // Project edits from any page (Projects, sidebar, Brief) share one undo history.
   useUndoScope("app");
   /** The latest projects, for the "before" side of an undo step. */
   const projectsRef = useRef(projects);
@@ -124,12 +124,12 @@ export function WorkspaceProvider({ me, children }: { me: Profile; children: Rea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Teammates' project edits (Tasks list, renames, new projects) arrive as a ping; refetch the list.
+  // Teammates' project edits (Projects page, renames, new projects) arrive as a ping; refetch the list.
   const notify = useLiveSync(workspaceId ? workspaceTopic(workspaceId) : null, () => {
     if (workspaceId) void loadWorkspace(workspaceId).catch(() => {});
   });
 
-  // Ask Canopy saved a project change: refresh the sidebar and Tasks, here and for teammates.
+  // Ask Canopy saved a project change: refresh the sidebar and Projects, here and for teammates.
   useEffect(
     () =>
       onAssistantChange((change) => {
@@ -235,7 +235,7 @@ export function WorkspaceProvider({ me, children }: { me: Profile; children: Rea
             await loadWorkspace(next.id);
           }
         }
-        router.push("/dashboard");
+        router.push("/projects");
       },
       async createFolder(name) {
         const folder = await data.createFolder(db, requireWorkspace().id, name);
@@ -265,7 +265,7 @@ export function WorkspaceProvider({ me, children }: { me: Profile; children: Rea
         setProjects((list) => list.filter((p) => p.id !== project.id));
         notify();
         // Only leave the page if you were inside the project you deleted.
-        if (window.location.pathname.startsWith(`/projects/${project.id}`)) router.push("/dashboard");
+        if (window.location.pathname.startsWith(`/projects/${project.id}`)) router.push("/projects");
       },
     };
   }, [db, folders, history, loadWorkspace, loading, me, members, notify, projects, refresh, router, selectWorkspace, storeTeam, team, workspaceId, workspaces]);

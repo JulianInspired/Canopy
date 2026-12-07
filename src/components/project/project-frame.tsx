@@ -35,7 +35,7 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
         title="Project not found"
         description="It may have been deleted, or you don't have access to its workspace."
         action={
-          <Link href="/dashboard">
+          <Link href="/projects">
             <Button>Back to projects</Button>
           </Link>
         }
@@ -47,7 +47,7 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
   const base = `/projects/${project.id}`;
   const tabs = [
     { href: base, label: "Canvas", icon: Images, count: assets.length },
-    { href: `${base}/board`, label: "Board", icon: KanbanSquare },
+    { href: `${base}/board`, label: "Review", icon: KanbanSquare },
     { href: `${base}/brief`, label: "Brief", icon: FileText },
     { href: `${base}/activity`, label: "Activity", icon: Activity },
   ];
@@ -60,7 +60,7 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
         <div className="flex items-start justify-between gap-6 max-md:flex-col max-md:gap-3">
           <div className="min-w-0 flex-1 max-md:w-full">
             <div className="flex items-center gap-1.5 text-[12.5px] text-faint">
-              <Link href="/dashboard" className="hover:text-ink hl-text">
+              <Link href="/projects" className="hover:text-ink hl-text">
                 {ws.workspace?.name ?? "Projects"}
               </Link>
               {folder && (

@@ -27,7 +27,7 @@ export function comparator(sort: SortKey): (a: Project, b: Project) => number {
   return (a, b) => byDue(a, b) || byPriority(a, b) || byName(a, b);
 }
 
-/** What every view gets from the Tasks page. */
+/** What every view gets from the Projects page. */
 export interface TaskViewProps {
   /** Already filtered (Everyone / Assigned to me). */
   projects: Project[];

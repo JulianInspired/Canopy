@@ -11,9 +11,9 @@ import { StatusDot } from "@/components/ui/status";
 import { useToast } from "@/components/ui/toast";
 import { useNow } from "@/lib/hooks";
 import { ASSET_STATUSES, type ProjectPatch } from "@/lib/types";
-import { errorMessage, STATUS_META, timeAgo, withDateOrder } from "@/lib/utils";
+import { deadlinePaused, errorMessage, STATUS_META, timeAgo, withDateOrder } from "@/lib/utils";
 
-/** Starter outline for an empty brief (also used by the Tasks panel). */
+/** Starter outline for an empty brief (also used by the Projects details panel). */
 export const BRIEF_TEMPLATE = `Objective
 —
 
@@ -151,7 +151,7 @@ export function Brief() {
               <dd>
                 <DueDatePicker
                   value={project.due_date}
-                  done={project.status === "done"}
+                  done={deadlinePaused(project.status)}
                   now={now}
                   clearable
                   onChange={(due_date) => saveDetails({ due_date })}
@@ -159,10 +159,10 @@ export function Brief() {
               </dd>
             </dl>
             <Link
-              href={`/tasks?project=${project.id}`}
+              href={`/projects?project=${project.id}`}
               className="mt-3 inline-flex items-center gap-1 rounded-md text-[12px] text-muted hover:text-ink hl"
             >
-              See it in Tasks <ArrowUpRight className="size-3" />
+              See it in Projects <ArrowUpRight className="size-3" />
             </Link>
           </div>
           <div className="rounded-xl border border-line bg-surface p-4 shadow-soft">

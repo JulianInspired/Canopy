@@ -6,7 +6,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 
 export const projectTopic = (projectId: string) => `canopy:project:${projectId}`;
-/** Workspace-wide changes: the project list, sidebar and Tasks list. */
+/** Workspace-wide changes: the project list, sidebar and Projects page. */
 export const workspaceTopic = (workspaceId: string) => `canopy:workspace:${workspaceId}`;
 
 /**

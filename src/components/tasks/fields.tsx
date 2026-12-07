@@ -15,7 +15,7 @@ import {
 } from "@/lib/types";
 import { cn, dueTone, formatDue, PRIORITY_META, PROJECT_STATUS_META, TEAM_META } from "@/lib/utils";
 
-// Shared pickers for the Tasks list and the Brief tab. Each one is read-only
+// Shared pickers for the Projects views and the Brief tab. Each one is read-only
 // when no onChange is given.
 
 const check = <Check className="size-3.5 text-ink" />;
@@ -33,17 +33,33 @@ export function ProjectStatusDot({ status, className }: { status: ProjectStatus;
 
 const pillClass = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold whitespace-nowrap";
 
+const quietClass = "inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[12.5px] whitespace-nowrap text-muted";
+
 export function ProjectStatusSelect({
   status,
   onChange,
   align = "start",
+  quiet = false,
 }: {
   status: ProjectStatus;
   onChange?: (status: ProjectStatus) => void;
   align?: "start" | "end";
+  /**
+   * A dot and plain label instead of a solid pill: for rows that already sit
+   * under a heading with that status, where a pill on every row is just noise.
+   */
+  quiet?: boolean;
 }) {
   const meta = PROJECT_STATUS_META[status];
-  if (!onChange) return <span className={cn(pillClass, meta.pill)}>{meta.label}</span>;
+  const face = quiet ? (
+    <>
+      <ProjectStatusDot status={status} />
+      {meta.label}
+    </>
+  ) : (
+    meta.label
+  );
+  if (!onChange) return <span className={quiet ? quietClass : cn(pillClass, meta.pill)}>{face}</span>;
   return (
     <Menu
       align={align}
@@ -51,10 +67,14 @@ export function ProjectStatusSelect({
         <button
           type="button"
           {...props}
-          className={cn(pillClass, "pr-1.5 transition-shadow hover:shadow-[inset_0_0_0_2px_rgba(0,0,0,0.12)]", meta.pill)}
+          className={
+            quiet
+              ? cn(quietClass, "hl hover:text-ink")
+              : cn(pillClass, "pr-1.5 transition-shadow hover:shadow-[inset_0_0_0_2px_rgba(0,0,0,0.12)]", meta.pill)
+          }
         >
-          {meta.label}
-          <ChevronDown className="size-3 opacity-60" />
+          {face}
+          {!quiet && <ChevronDown className="size-3 opacity-60" />}
         </button>
       )}
     >
@@ -70,9 +90,39 @@ export function ProjectStatusSelect({
 // ---------------------------------------------------------------------------
 // Priority
 // ---------------------------------------------------------------------------
-export function PriorityPill({ priority }: { priority: ProjectPriority }) {
-  const meta = PRIORITY_META[priority];
-  return <span className={cn(pillClass, "font-medium", meta.pill)}>{meta.label}</span>;
+/**
+ * Priority is drawn as signal bars, not a colour: one, two or three bars for
+ * Low, Medium and High. Only Urgent gets colour, red, because red is kept for
+ * "act now" (urgent, blocked, overdue). Yellow and orange stay free for status.
+ */
+export function PriorityIcon({ priority, className }: { priority: ProjectPriority; className?: string }) {
+  if (priority === "urgent") {
+    return (
+      <svg viewBox="0 0 16 16" aria-hidden="true" className={cn("size-3.5 shrink-0 text-danger", className)}>
+        <rect x="1" y="1" width="14" height="14" rx="3.5" fill="currentColor" />
+        <path d="M8 4.25v4.5" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="8" cy="11.6" r="1.1" fill="white" />
+      </svg>
+    );
+  }
+  const lit = PRIORITY_META[priority].rank;
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className={cn("size-3.5 shrink-0 text-ink", className)}>
+      {[0, 1, 2].map((i) => (
+        <rect key={i} x={1.5 + i * 5} y={10 - i * 4} width="3" height={4.5 + i * 4} rx="1" fill="currentColor" opacity={i < lit ? 1 : 0.2} />
+      ))}
+    </svg>
+  );
+}
+
+/** The bars plus the word, e.g. "High". */
+export function PriorityLabel({ priority }: { priority: ProjectPriority }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap", priority === "urgent" ? "font-medium text-danger" : "text-ink")}>
+      <PriorityIcon priority={priority} />
+      {PRIORITY_META[priority].label}
+    </span>
+  );
 }
 
 export function PrioritySelect({
@@ -89,26 +139,19 @@ export function PrioritySelect({
       <Flag className="size-3.5" /> Priority
     </span>
   );
-  if (!onChange) return priority ? <PriorityPill priority={priority} /> : empty;
+  if (!onChange) return priority ? <PriorityLabel priority={priority} /> : empty;
   return (
     <Menu
       align={align}
       trigger={(props) => (
-        <button
-          type="button"
-          {...props}
-          className={cn(
-            "inline-flex items-center rounded-full transition-shadow",
-            priority ? "hover:shadow-[inset_0_0_0_2px_rgba(0,0,0,0.08)]" : "rounded-md px-1 py-0.5 hl",
-          )}
-        >
-          {priority ? <PriorityPill priority={priority} /> : empty}
+        <button type="button" {...props} className="inline-flex items-center rounded-md px-1 py-0.5 hl">
+          {priority ? <PriorityLabel priority={priority} /> : empty}
         </button>
       )}
     >
       {PROJECT_PRIORITIES.map((p) => (
         <MenuItem key={p} onSelect={() => onChange(p)} hint={p === priority ? check : undefined}>
-          <PriorityPill priority={p} />
+          <PriorityLabel priority={p} />
         </MenuItem>
       ))}
       <MenuSeparator />

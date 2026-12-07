@@ -24,10 +24,10 @@ import { errorMessage } from "@/lib/utils";
 
 // One set of project actions (open, copy link, rename, mark complete, move,
 // delete) for every place a project shows up: the sidebar's "..." menu and
-// right-click menus on the sidebar, the Whiteboard and Tasks.
+// right-click menus on the sidebar and the Projects page.
 
 export interface ProjectMenuOptions {
-  /** Tasks page: open the project's side panel. */
+  /** Projects page: open the project's side panel. */
   onDetails?: () => void;
   /** Called after the project is deleted. */
   onDeleted?: () => void;

@@ -25,7 +25,7 @@ import { getSupabaseBrowser } from "@/lib/supabase/client";
 import type { ActivityKind, PublicProfile } from "@/lib/types";
 import { cn, displayName, formatDateTime } from "@/lib/utils";
 
-// The Whiteboard's activity feed: who did what across the workspace, newest
+// The Activity page's feed: who did what across the workspace, newest
 // first. It merges the activity log (canvas uploads, pins, replies, reviews,
 // and changes to a project's status, assignee, due date and priority) with
 // new projects and requests coming in, accepted and declined. It follows the
@@ -125,7 +125,8 @@ function dayLabel(time: number, now: number) {
 
 const clock = (time: number) => new Date(time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
-export function DashboardActivity({ className }: { className?: string }) {
+/** `heading` off when the page around it already says "Activity". */
+export function DashboardActivity({ className, heading = true }: { className?: string; heading?: boolean }) {
   const ws = useWorkspace();
   const now = useNow();
   const [kind, setKind] = useFeedKind();
@@ -246,9 +247,11 @@ export function DashboardActivity({ className }: { className?: string }) {
   return (
     <aside className={cn("flex flex-col rounded-xl border border-line bg-surface shadow-soft", className)}>
       <header className="flex items-center gap-2 border-b border-line-soft py-2 pr-2 pl-4">
-        <h2 className="flex items-center gap-2 text-[13px] font-medium">
-          <History className="size-3.5 text-muted" /> Activity
-        </h2>
+        {heading && (
+          <h2 className="flex items-center gap-2 text-[13px] font-medium">
+            <History className="size-3.5 text-muted" /> Activity
+          </h2>
+        )}
         {loading && feed && <Spinner className="size-3.5" />}
         <Menu
           align="end"

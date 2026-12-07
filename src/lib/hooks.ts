@@ -107,7 +107,7 @@ const subscribePhone = (onChange: () => void) => {
 };
 
 /**
- * True on phone-sized screens. For choices CSS can't make, like which Tasks view to show;
+ * True on phone-sized screens. For choices CSS can't make, like which Projects view to show;
  * use `max-md:` / `md:` classes for everything else. False while rendering on the server.
  */
 export function useIsPhone(): boolean {

@@ -11,6 +11,7 @@ import {
   Circle,
   FileText,
   Kanban,
+  LayoutGrid,
   List,
   Loader2,
   Plus,
@@ -27,6 +28,7 @@ import { EditableText } from "@/components/ui/editable-text";
 import { Menu, MenuItem, MenuLabel, useContextMenu } from "@/components/ui/menu";
 import { StatusPill } from "@/components/ui/status";
 import {
+  isProjectView,
   PROJECT_STATUSES,
   type AssetWithVersions,
   type Folder,
@@ -34,30 +36,37 @@ import {
   type Project,
   type ProjectPatch,
   type ProjectStatus,
+  type ProjectView,
 } from "@/lib/types";
 import { useIsPhone } from "@/lib/hooks";
-import { cn, daysUntil, latestVersion, PROJECT_STATUS_META } from "@/lib/utils";
+import { cn, daysUntil, deadlinePaused, latestVersion, PROJECT_STATUS_META } from "@/lib/utils";
 import { AssigneeSelect, DueDatePicker, PrioritySelect, ProjectStatusDot, ProjectStatusSelect, TeamSelect } from "./fields";
 import { TaskBoard } from "./task-board";
 import { TaskCalendar } from "./task-calendar";
 import { AddRow, comparator, folderNameOf, SORT_LABEL, type SortKey, type TaskViewProps } from "./task-shared";
 import { TaskTimeline } from "./task-timeline";
 
-// The Tasks page: every project in the workspace, shown as a list grouped by
-// status, a board (Kanban), a timeline (Gantt) or a month calendar. Presentational only;
+// The Projects page: every project in the workspace, shown as a list grouped by
+// status, a board (Kanban), a timeline (Gantt), a month calendar or a gallery of
+// cards with their latest upload (once the Whiteboard). Presentational only;
 // MemberTasks and DemoTasks supply the data and the writes.
 
 // ---------------------------------------------------------------------------
 // Which view is showing, remembered on this device
 // ---------------------------------------------------------------------------
-type TaskView = "list" | "board" | "timeline" | "calendar";
+type TaskView = ProjectView;
 
 const VIEWS: { key: TaskView; label: string; icon: LucideIcon }[] = [
   { key: "list", label: "List", icon: List },
   { key: "board", label: "Board", icon: Kanban },
   { key: "timeline", label: "Timeline", icon: ChartGantt },
   { key: "calendar", label: "Calendar", icon: CalendarDays },
+  { key: "gallery", label: "Gallery", icon: LayoutGrid },
 ];
+
+/** Phones get the list and the gallery: the board, timeline and calendar need room and dragging. */
+const PHONE_VIEWS: TaskView[] = ["list", "gallery"];
+
 
 const VIEW_KEY = "canopy.tasks.view";
 const viewListeners = new Set<() => void>();
@@ -67,7 +76,7 @@ function readView(): TaskView {
   if (viewInMemory) return viewInMemory;
   try {
     const stored = window.localStorage.getItem(VIEW_KEY);
-    return stored === "board" || stored === "timeline" || stored === "calendar" ? stored : "list";
+    return isProjectView(stored) ? stored : "list";
   } catch {
     return "list";
   }
@@ -122,6 +131,13 @@ export interface TaskListProps {
   panel?: ReactNode;
   /** Top-right slot (account menu). */
   trailing?: ReactNode;
+  /**
+   * The Gallery view, if this page has one. It keeps its own filters; the
+   * header's New project button opens its create dialog through `creating`.
+   */
+  gallery?: (props: { creating: boolean; onCreatingChange: (open: boolean) => void }) => ReactNode;
+  /** Open on this view (from ?view= in a link), and remember it as usual. */
+  initialView?: ProjectView;
 }
 
 export function TaskList({
@@ -141,12 +157,19 @@ export function TaskList({
   projectMenu,
   panel,
   trailing,
+  gallery,
+  initialView,
 }: TaskListProps) {
   const [savedView, setView] = useTaskView();
-  // Phones get the list: the board, timeline and calendar need room and dragging.
   const phone = useIsPhone();
-  const view: TaskView = phone ? "list" : savedView;
+  const views = VIEWS.filter((v) => (v.key !== "gallery" || !!gallery) && (!phone || PHONE_VIEWS.includes(v.key)));
+  const view: TaskView = views.some((v) => v.key === savedView) ? savedView : "list";
+  const [galleryCreating, setGalleryCreating] = useState(false);
   const contextMenu = useContextMenu();
+
+  useEffect(() => {
+    if (initialView) setView(initialView);
+  }, [initialView, setView]);
   const [mine, setMine] = useState(false);
   const [sort, setSort] = useState<SortKey>("due");
   const [collapsed, setCollapsed] = useState<Set<ProjectStatus>>(() => new Set(["done"]));
@@ -206,83 +229,93 @@ export function TaskList({
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
               {workspaceName && <p className="text-[12.5px] text-muted">{workspaceName}</p>}
-              <h1 className="mt-1 text-[24px] font-semibold tracking-tight md:text-[26px]">Tasks</h1>
+              <h1 className="mt-1 text-[24px] font-semibold tracking-tight md:text-[26px]">Projects</h1>
             </div>
-            <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => startAdding("not_started")} aria-label="New project">
+            <Button
+              variant="primary"
+              icon={<Plus className="size-4" />}
+              onClick={() => (view === "gallery" ? setGalleryCreating(true) : startAdding("not_started"))}
+              aria-label="New project"
+            >
               <span className="max-sm:hidden">New project</span>
             </Button>
           </header>
 
           {/* Views highlight in Inspired Orange, like the project tabs. */}
-          <nav
-            aria-label="Task views"
-            className="mt-5 flex items-end gap-6 border-b border-line [--color-highlight-wash:var(--color-inspired-wash)] max-md:hidden"
-          >
-            {VIEWS.map((option) => {
-              const active = option.key === view;
-              return (
-                <button
-                  key={option.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setView(option.key)}
-                  className={cn(
-                    "group -mb-px border-b-2 pb-2 text-[13px] font-medium transition-colors",
-                    active ? "border-inspired text-ink" : "border-transparent text-muted hover:text-ink",
-                  )}
-                >
-                  <span className="hl-child -mx-1.5 flex items-center gap-1.5 rounded-md px-1.5 py-0.5">
-                    <option.icon className={cn("size-3.5", active && "text-inspired")} />
-                    {option.label}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
+          {views.length > 1 && (
+            <nav
+              aria-label="Project views"
+              className="mt-5 flex items-end gap-6 border-b border-line [--color-highlight-wash:var(--color-inspired-wash)]"
+            >
+              {views.map((option) => {
+                const active = option.key === view;
+                return (
+                  <button
+                    key={option.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setView(option.key)}
+                    className={cn(
+                      "group -mb-px border-b-2 pb-2 text-[13px] font-medium transition-colors",
+                      active ? "border-inspired text-ink" : "border-transparent text-muted hover:text-ink",
+                    )}
+                  >
+                    <span className="hl-child -mx-1.5 flex items-center gap-1.5 rounded-md px-1.5 py-0.5">
+                      <option.icon className={cn("size-3.5", active && "text-inspired")} />
+                      {option.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <div className="flex rounded-lg bg-hover p-0.5">
-              {[
-                { key: false, label: "Everyone" },
-                { key: true, label: "Assigned to me" },
-              ].map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  onClick={() => setMine(option.key)}
-                  className={cn(
-                    "rounded-md px-3 py-1 text-[12.5px] font-medium transition",
-                    mine === option.key ? "bg-surface text-ink shadow-soft" : "text-muted hover:text-ink",
+          {/* The gallery brings its own filters; the other views share these. */}
+          {view !== "gallery" && (
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <div className="flex rounded-lg bg-hover p-0.5">
+                {[
+                  { key: false, label: "Everyone" },
+                  { key: true, label: "Assigned to me" },
+                ].map((option) => (
+                  <button
+                    key={option.label}
+                    type="button"
+                    onClick={() => setMine(option.key)}
+                    className={cn(
+                      "rounded-md px-3 py-1 text-[12.5px] font-medium transition",
+                      mine === option.key ? "bg-surface text-ink shadow-soft" : "text-muted hover:text-ink",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              {(view === "list" || view === "board") && (
+                <Menu
+                  align="start"
+                  trigger={(props) => (
+                    <Button {...props} size="sm" variant="ghost" icon={<ArrowDownUp className="size-3.5" />}>
+                      Sort: {SORT_LABEL[sort]}
+                    </Button>
                   )}
                 >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            {(view === "list" || view === "board") && (
-              <Menu
-                align="start"
-                trigger={(props) => (
-                  <Button {...props} size="sm" variant="ghost" icon={<ArrowDownUp className="size-3.5" />}>
-                    Sort: {SORT_LABEL[sort]}
-                  </Button>
-                )}
-              >
-                <MenuLabel>{view === "board" ? "Sort each column by" : "Sort each group by"}</MenuLabel>
-                {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
-                  <MenuItem key={key} onSelect={() => setSort(key)} hint={key === sort ? <Check className="size-3.5 text-ink" /> : undefined}>
-                    {SORT_LABEL[key]}
-                  </MenuItem>
-                ))}
-              </Menu>
-            )}
-            <div className="ml-auto flex items-center gap-2 text-[12.5px]">
-              {overdue > 0 && (
-                <span className="rounded-full bg-danger-soft px-2.5 py-0.5 font-medium text-danger">{overdue} overdue</span>
+                  <MenuLabel>{view === "board" ? "Sort each column by" : "Sort each group by"}</MenuLabel>
+                  {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
+                    <MenuItem key={key} onSelect={() => setSort(key)} hint={key === sort ? <Check className="size-3.5 text-ink" /> : undefined}>
+                      {SORT_LABEL[key]}
+                    </MenuItem>
+                  ))}
+                </Menu>
               )}
-              <span className="text-muted">{thisWeek} due in the next 7 days</span>
+              <div className="ml-auto flex items-center gap-2 text-[12.5px]">
+                {overdue > 0 && (
+                  <span className="rounded-full bg-danger-soft px-2.5 py-0.5 font-medium text-danger">{overdue} overdue</span>
+                )}
+                <span className="text-muted">{thisWeek} due in the next 7 days</span>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="mt-5">
             {view === "list" && (
@@ -291,6 +324,7 @@ export function TaskList({
             {view === "board" && <TaskBoard {...viewProps} />}
             {view === "timeline" && <TaskTimeline {...viewProps} />}
             {view === "calendar" && <TaskCalendar {...viewProps} />}
+            {view === "gallery" && gallery?.({ creating: galleryCreating, onCreatingChange: setGalleryCreating })}
           </div>
         </div>
       </div>
@@ -462,7 +496,7 @@ function TaskRow({
         <AssigneeSelect assigneeId={project.assignee_id} members={members} onChange={(assignee_id) => onUpdate({ assignee_id })} />
       </div>
       <div className="max-md:order-1 max-md:ml-6">
-        <DueDatePicker value={project.due_date} done={done} now={now} onChange={(due_date) => onUpdate({ due_date })} />
+        <DueDatePicker value={project.due_date} done={deadlinePaused(project.status)} now={now} onChange={(due_date) => onUpdate({ due_date })} />
       </div>
       <div className="max-md:hidden">
         <PrioritySelect priority={project.priority} onChange={(priority) => onUpdate({ priority })} />
@@ -471,7 +505,7 @@ function TaskRow({
         <TeamSelect team={project.team} onChange={(team) => onUpdate({ team })} />
       </div>
       <div className="max-md:order-2">
-        <ProjectStatusSelect status={project.status} onChange={(status) => onUpdate({ status })} />
+        <ProjectStatusSelect quiet status={project.status} onChange={(status) => onUpdate({ status })} />
       </div>
       <div className="max-md:hidden">
         <Link
@@ -609,7 +643,7 @@ export function TaskPanel({
           </dd>
           <dt className="text-muted">Due date</dt>
           <dd>
-            <DueDatePicker value={project.due_date} done={done} now={now} clearable onChange={(due_date) => void onUpdate({ due_date })} />
+            <DueDatePicker value={project.due_date} done={deadlinePaused(project.status)} now={now} clearable onChange={(due_date) => void onUpdate({ due_date })} />
           </dd>
         </dl>
 

@@ -470,7 +470,7 @@ export async function listActivity(db: DB, projectId: string, limit = 150): Prom
 }
 
 // ---------------------------------------------------------------------------
-// Whiteboard feed: what's been happening across the workspace
+// Activity feed: what's been happening across the workspace
 // ---------------------------------------------------------------------------
 export interface FeedFilter {
   /** Only projects in this team. */

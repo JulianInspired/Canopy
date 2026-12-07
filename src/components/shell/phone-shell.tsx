@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, FolderOpen, Inbox, ListChecks, Plus } from "lucide-react";
+import { Activity, ChevronDown, FolderOpen, Inbox, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -56,7 +56,7 @@ export function PhoneTabBar({ newRequests }: { newRequests: number }) {
       className="grid shrink-0 grid-cols-5 border-t border-line bg-canvas/95 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur md:hidden"
     >
       <Tab href="/home" label="Home" active={on("/home")} icon={<FernMark className="size-5" />} />
-      <Tab href="/tasks" label="Tasks" active={on("/tasks")} icon={<ListChecks className="size-5" />} />
+      <Tab href="/projects" label="Projects" active={on("/projects")} icon={<FolderOpen className="size-5" />} />
       <div className="flex items-center justify-center">
         {/* New request, drawn like the Canopy mark: an ink rounded square. */}
         <button
@@ -69,12 +69,7 @@ export function PhoneTabBar({ newRequests }: { newRequests: number }) {
         </button>
       </div>
       <Tab href="/requests" label="Requests" active={on("/requests")} badge={newRequests} icon={<Inbox className="size-5" />} />
-      <Tab
-        href="/projects"
-        label="Projects"
-        active={on("/projects", "/dashboard")}
-        icon={<FolderOpen className="size-5" />}
-      />
+      <Tab href="/activity" label="Activity" active={on("/activity")} icon={<Activity className="size-5" />} />
     </nav>
   );
 }

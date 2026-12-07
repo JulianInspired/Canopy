@@ -13,6 +13,13 @@ export const ASSET_STATUSES: AssetStatus[] = ["draft", "in_review", "changes_req
 export const PROJECT_STATUSES: ProjectStatus[] = ["not_started", "in_progress", "in_review", "on_hold", "done"];
 /** Highest first. */
 export const PROJECT_PRIORITIES: ProjectPriority[] = ["urgent", "high", "medium", "low"];
+
+/** The Projects page's views. Here (not in the client component) so the server page can check ?view=. */
+export const PROJECT_VIEWS = ["list", "board", "timeline", "calendar", "gallery"] as const;
+export type ProjectView = (typeof PROJECT_VIEWS)[number];
+export function isProjectView(value: unknown): value is ProjectView {
+  return (PROJECT_VIEWS as readonly unknown[]).includes(value);
+}
 export const PROJECT_TEAMS: ProjectTeam[] = ["retail", "ecomm", "operations", "marketing", "catman"];
 
 export interface PublicProfile {
@@ -50,7 +57,7 @@ export interface Project {
   brief: string;
   /** Sidebar order (ascending). */
   position: number;
-  /** Tasks list fields. */
+  /** Fields edited on the Projects page. */
   status: ProjectStatus;
   priority: ProjectPriority | null;
   /** Calendar dates, YYYY-MM-DD. The timeline falls back to created_at when there's no start. */
@@ -109,7 +116,7 @@ export interface DesignRequest {
   updated_at: string;
 }
 
-/** Fields the Tasks list and Brief tab can edit. */
+/** Fields the Projects page and Brief tab can edit. */
 export type ProjectPatch = Partial<
   Pick<Project, "name" | "description" | "brief" | "status" | "priority" | "start_date" | "due_date" | "assignee_id" | "team">
 >;

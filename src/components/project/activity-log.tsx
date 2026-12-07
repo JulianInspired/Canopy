@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useProject } from "@/components/providers/project";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState, Spinner } from "@/components/ui/misc";
-import { PriorityPill } from "@/components/tasks/fields";
+import { PriorityLabel } from "@/components/tasks/fields";
 import { StatusPill } from "@/components/ui/status";
 import { useNow } from "@/lib/hooks";
 import { listActivity, listProjectApprovals } from "@/lib/data";
@@ -152,7 +152,7 @@ function ProjectStatusPill({ status }: { status: ProjectStatus }) {
 /**
  * How an event reads in a feed: "dropped pin #3 on Hero banner", plus any
  * quoted text. Pass `project` where events from many projects are mixed (the
- * Whiteboard): changes to a project's own fields then name it, and
+ * Activity page): changes to a project's own fields then name it, and
  * `namesProject` says so, so the feed doesn't add "in <project>" again.
  */
 export function activityParts(
@@ -249,7 +249,7 @@ export function activityParts(
       return {
         sentence: (
           <>
-            set {subject} to <PriorityPill priority={meta.to as ProjectPriority} /> priority
+            set {subject} to <PriorityLabel priority={meta.to as ProjectPriority} /> priority
           </>
         ),
         namesProject: true,

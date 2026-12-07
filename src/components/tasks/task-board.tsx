@@ -5,8 +5,8 @@ import { useMemo, useState, type DragEvent, type MouseEvent as ReactMouseEvent }
 import { IconButton } from "@/components/ui/button";
 import { storedString } from "@/lib/stored";
 import { PROJECT_STATUSES, type Project, type ProjectStatus } from "@/lib/types";
-import { cn, PROJECT_STATUS_META, TEAM_META } from "@/lib/utils";
-import { AssigneeSelect, DueDatePicker, PriorityPill, ProjectStatusDot, TeamDot } from "./fields";
+import { cn, deadlinePaused, PROJECT_STATUS_META, TEAM_META } from "@/lib/utils";
+import { AssigneeSelect, DueDatePicker, PriorityLabel, ProjectStatusDot, TeamDot } from "./fields";
 import { AddRow, comparator, folderNameOf, type TaskViewProps } from "./task-shared";
 
 const DRAG_TYPE = "application/x-canopy-task";
@@ -229,8 +229,8 @@ function BoardCard({
         </p>
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        {project.priority && <PriorityPill priority={project.priority} />}
-        {project.due_date && <DueDatePicker value={project.due_date} done={done} now={now} />}
+        {project.priority && <PriorityLabel priority={project.priority} />}
+        {project.due_date && <DueDatePicker value={project.due_date} done={deadlinePaused(project.status)} now={now} />}
       </div>
       <div className="mt-2 flex items-center gap-2.5 text-[11.5px] text-faint">
         <span className="inline-flex items-center gap-1 tabular-nums" title={`${canvasCount} canvas${canvasCount === 1 ? "" : "es"}`}>

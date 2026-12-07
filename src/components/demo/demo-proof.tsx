@@ -252,7 +252,7 @@ function carryForward(
   ];
 }
 
-/** The sample canvases, people and comments, for other demo screens (e.g. Tasks). */
+/** The sample canvases, people and comments, for other demo screens (e.g. Projects). */
 export const DEMO_SAMPLE = {
   people: { me: ME, jordan: JORDAN, sam: SAM },
   assets: ASSETS,

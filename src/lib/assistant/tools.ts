@@ -784,7 +784,7 @@ export async function describePage(ctx: ToolContext, path: string): Promise<stri
     return "a page that's no longer available";
   }
   if (clean.startsWith("/requests")) return "the Requests inbox";
-  if (clean.startsWith("/tasks")) return "Tasks, the list of every project";
-  if (clean.startsWith("/dashboard")) return "the Whiteboard (project overview)";
+  if (clean.startsWith("/activity")) return "the Activity feed";
+  if (clean.startsWith("/projects")) return "Projects, every project as a list, board, timeline, calendar or gallery";
   return "Canopy";
 }
