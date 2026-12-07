@@ -223,7 +223,10 @@ export function composeBrief(input: BriefInput): Brief {
   // --- Projects -------------------------------------------------------------
   const open = projects.filter((p) => p.status !== "done");
   const dated = open.filter((p) => p.due_date);
-  const overdue = dated.filter((p) => daysLeft(p) < 0).sort((a, b) => daysLeft(a) - daysLeft(b));
+  // On hold means paused on purpose, so a passed due date there isn't "slipping":
+  // those projects are named in the on-hold note instead, and never count as overdue.
+  const isLate = (p: Project) => p.status !== "on_hold" && Boolean(p.due_date) && daysLeft(p) < 0;
+  const overdue = dated.filter(isLate).sort((a, b) => daysLeft(a) - daysLeft(b));
   const dueToday = dated.filter((p) => daysLeft(p) === 0);
   const dueWeek = dated.filter((p) => daysLeft(p) >= 1 && daysLeft(p) <= 7).sort((a, b) => daysLeft(a) - daysLeft(b));
   const upcoming = dated.filter((p) => daysLeft(p) >= 0 && daysLeft(p) <= 14).sort((a, b) => daysLeft(a) - daysLeft(b));
@@ -619,7 +622,7 @@ export function composeBrief(input: BriefInput): Brief {
   const mine = open.filter((p) => p.assignee_id === me.id);
   if (mine.length) {
     const mineSoon = mine.filter((p) => p.due_date && daysLeft(p) >= 0 && daysLeft(p) <= 7).length;
-    const mineLate = mine.filter((p) => p.due_date && daysLeft(p) < 0).length;
+    const mineLate = mine.filter(isLate).length;
     const detail = [mineSoon && `${num(mineSoon)} due this week`, mineLate && `${num(mineLate)} overdue`].filter(Boolean) as string[];
     add("mine", "ahead", "info", [
       say("mine", ["On your plate: ", "Your own list: "]),
@@ -635,7 +638,7 @@ export function composeBrief(input: BriefInput): Brief {
   const ranked = [...load.entries()].sort((a, b) => b[1] - a[1]);
   if (ranked.length >= 2 && ranked[0][1] >= 5 && ranked[0][1] >= ranked[1][1] + 2) {
     const [who, n] = ranked[0];
-    const late = open.filter((p) => p.assignee_id === who && p.due_date && daysLeft(p) < 0).length;
+    const late = open.filter((p) => p.assignee_id === who && isLate(p)).length;
     add("workload", "ahead", "info", [
       who === me.id ? "You have" : `${cap(firstName(who))} has`,
       " the most on ",

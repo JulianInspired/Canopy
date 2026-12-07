@@ -22,9 +22,12 @@
   --color-grid: rgb(217 214 206 / 0.75); /* notebook dots, 75% opacity */
 
   /* Type */
+  /* Muted and faint both pass WCAG AA (4.5:1) for small text on the eggshell canvas
+     and on white cards: muted about 6.5:1, faint about 4.6:1. Faint used to be
+     #a3a19a (2.5:1), too light to read for placeholders like "Priority" or "Due date". */
   --color-ink: #1f1f1e; /* soft charcoal */
-  --color-muted: #6e6d68; /* warm gray labels */
-  --color-faint: #a3a19a;
+  --color-muted: #5c5b55; /* warm gray labels */
+  --color-faint: #737169; /* placeholders, timestamps, counts */
 
   /* One bright orange: active pins and selection */
   --color-accent: #ff7a1a;
@@ -49,7 +52,11 @@
   --color-fern-wash: rgb(61 122 79 / 0.13);
 
   /* Status colors: bright fill, text-on-fill (-on), readable text on light
-     backgrounds (-ink) and a light tint (-soft). */
+     backgrounds (-ink) and a light tint (-soft). Idle is the quiet grey for work
+     that hasn't begun (a project's Not started), so colour is kept for things
+     that are moving or need attention. */
+  --color-status-idle: #b8b5ac;
+  --color-status-idle-on: #1f1f1e;
   --color-status-draft: #ffd60a;
   --color-status-draft-on: #1f1f1e;
   --color-status-draft-ink: #8a6d00;

@@ -8,8 +8,11 @@ import { cn, dayFromNumber, dayNumber, parseDay, PROJECT_STATUS_META, toDay } fr
 import { AssigneeSelect, ProjectStatusDot } from "./fields";
 import { AddRow, hiddenStatusesStore, mondayOf, rangeLabel, shortDate, StatusChips, useStatusFilter, type TaskViewProps } from "./task-shared";
 
-/** Statuses hidden on the timeline, remembered on this device. */
-const useHiddenStatuses = hiddenStatusesStore("canopy.timeline.hidden");
+/**
+ * Statuses hidden on the timeline, remembered on this device. Completed starts
+ * hidden: finished work has no bars ahead of today and would fill the first screen.
+ */
+const useHiddenStatuses = hiddenStatusesStore("canopy.timeline.hidden", "done");
 
 // The Tasks timeline (Gantt): one bar per project from its start date to its
 // due date. Projects without a start date start on the day they were created.

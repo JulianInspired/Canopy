@@ -148,9 +148,12 @@ export function AddRow({
 // Status chips: a colour legend that also filters (Timeline and Calendar)
 // ---------------------------------------------------------------------------
 
-/** Statuses a view hides (comma separated), remembered on this device under `key`. */
-export function hiddenStatusesStore(key: string) {
-  return storedString<string>(key, (raw) => raw ?? "", "");
+/**
+ * Statuses a view hides (comma separated), remembered on this device under `key`.
+ * `initial` is what's hidden until the person picks for themselves on this device.
+ */
+export function hiddenStatusesStore(key: string, initial = "") {
+  return storedString<string>(key, (raw) => raw ?? initial, initial);
 }
 
 /** Pass the view's stored value, e.g. `useStatusFilter(useHiddenStatuses(), projects)`. */

@@ -155,7 +155,8 @@ export function TaskList({
   const visible = useMemo(() => (mine ? projects.filter((p) => p.assignee_id === meId) : projects), [meId, mine, projects]);
 
   const open = visible.filter((p) => p.status !== "done" && p.due_date);
-  const overdue = open.filter((p) => daysUntil(p.due_date!, now) < 0).length;
+  // On-hold projects are paused on purpose, so they don't count as overdue (same rule as Fern).
+  const overdue = open.filter((p) => p.status !== "on_hold" && daysUntil(p.due_date!, now) < 0).length;
   const thisWeek = open.filter((p) => {
     const d = daysUntil(p.due_date!, now);
     return d >= 0 && d <= 7;

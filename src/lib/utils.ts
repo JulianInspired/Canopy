@@ -73,8 +73,10 @@ export const STATUS_META: Record<AssetStatus, { label: string; dot: string; pill
 
 /** Project (Tasks list) statuses reuse the bright palette: grey, yellow, blue, red, green. */
 export const PROJECT_STATUS_META: Record<ProjectStatus, { label: string; dot: string; pill: string }> = {
-  // Not started is Inspired Orange (#e5682e), the brand colour.
-  not_started: { label: "Not started", dot: "bg-inspired", pill: "bg-inspired text-white" },
+  // Not started is a quiet grey: nothing is wrong yet, so it shouldn't look like an alert.
+  // (It was Inspired Orange, which also meant Changes requested, High priority and Marketing,
+  // and white on that orange was only 3.3:1.)
+  not_started: { label: "Not started", dot: "bg-status-idle", pill: "bg-status-idle text-status-idle-on" },
   in_progress: { label: "In progress", dot: "bg-status-draft", pill: "bg-status-draft text-status-draft-on" },
   in_review: { label: "In review", dot: "bg-status-review", pill: "bg-status-review text-status-review-on" },
   on_hold: { label: "On hold", dot: "bg-status-blocked", pill: "bg-status-blocked text-status-blocked-on" },
@@ -83,7 +85,7 @@ export const PROJECT_STATUS_META: Record<ProjectStatus, { label: string; dot: st
 
 /**
  * Teams get a coloured dot each. Marketing is Inspired Orange and Operations
- * yellow by choice, the same hues as the Not started and In progress statuses.
+ * yellow by choice (yellow is also the In progress status).
  * `on` is the text colour for a letter drawn on the team colour (the sidebar's
  * team badge): light colours need dark text.
  */

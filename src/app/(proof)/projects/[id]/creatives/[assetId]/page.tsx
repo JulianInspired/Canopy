@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { MemberProof } from "@/components/proof/member-proof";
+import { canvasTitle } from "@/lib/page-titles";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string; assetId: string }> }): Promise<Metadata> {
+  const { assetId } = await params;
+  return canvasTitle(assetId);
+}
 
 export default async function CreativePage({
   params,

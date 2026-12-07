@@ -58,7 +58,7 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 px-4 pt-4 backdrop-blur-md md:px-8 md:pt-6">
         {/* Phones stack the title over the actions, so long names aren't cut short. */}
         <div className="flex items-start justify-between gap-6 max-md:flex-col max-md:gap-3">
-          <div className="min-w-0 max-md:w-full">
+          <div className="min-w-0 flex-1 max-md:w-full">
             <div className="flex items-center gap-1.5 text-[12.5px] text-faint">
               <Link href="/dashboard" className="hover:text-ink hl-text">
                 {ws.workspace?.name ?? "Projects"}
