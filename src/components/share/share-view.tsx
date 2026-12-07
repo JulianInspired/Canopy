@@ -252,7 +252,7 @@ function ShareReady({
   return (
     <div className="min-h-full bg-canvas">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 md:px-6">
           <LogoMark />
           <span className="h-5 w-px bg-line" />
           <span className="truncate text-[14px] font-semibold tracking-tight">{bundle.project.name}</span>
@@ -260,7 +260,7 @@ function ShareReady({
           <div className="ml-auto">{account}</div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-4 py-6 md:px-6 md:py-8">
         {bundle.project.description && <p className="mb-6 max-w-2xl text-[14px] text-muted">{bundle.project.description}</p>}
         {assets.length === 0 ? (
           <p className="py-20 text-center text-[13px] text-muted">Nothing has been shared here yet.</p>

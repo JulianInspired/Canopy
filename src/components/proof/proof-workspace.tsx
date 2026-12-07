@@ -20,6 +20,7 @@ import {
   MessageSquare,
   MessageSquarePlus,
   Minus,
+  MoreHorizontal,
   MousePointer2,
   Plus,
   Share2,
@@ -39,7 +40,7 @@ import { useToast } from "@/components/ui/toast";
 import { copyImageFromUrl, copyRich, copyText } from "@/lib/clipboard";
 import type { ItemPatch } from "@/lib/data";
 import { feedbackSummary } from "@/lib/feedback";
-import { useWindowFileDrop } from "@/lib/hooks";
+import { useIsPhone, useWindowFileDrop } from "@/lib/hooks";
 import type { Approval, ApprovalDecision, Asset, AssetStatus, AssetVersion, CanvasItem, Comment } from "@/lib/types";
 import { ACCEPT_ATTR } from "@/lib/upload";
 import { buildThreads, cn, displayName, errorMessage, latestVersion, timeAgo } from "@/lib/utils";
@@ -54,6 +55,7 @@ import {
   type View,
 } from "./page-canvas";
 import type { Point } from "./page-items";
+import { PhoneComposer, PhoneReviewBar, PhoneSheet, useHeight } from "./phone-review";
 
 /** Width of the floating comments card plus its gaps (12px each side). */
 const PANEL_SPACE = 340 + 24;
@@ -163,10 +165,19 @@ export function ProofWorkspace({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const deepLinked = useRef(false);
 
+  // Phones review rather than lay out: no moving or adding items, comments in a bottom
+  // sheet, and taps only drop pins while Comment is on (so looking around never does).
+  const phone = useIsPhone();
+  const [pinning, setPinning] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const dockHeight = useHeight(dockRef);
+  const activeTool: Tool = phone ? (pinning ? "comment" : "select") : tool;
+
   const latest = latestVersion(versions);
   const version = versions.find((v) => v.id === pickedVersionId) ?? latest;
   const isLatest = !!version && version.id === latest?.id;
-  const canEditPage = !!editor && caps.canUpload && isLatest;
+  const canEditPage = !!editor && caps.canUpload && isLatest && !phone;
 
   const urlFor = useCallback(
     (item: CanvasItem) => urlForProp?.(item) ?? (item.storage_path ? urls[item.storage_path] : undefined),
@@ -263,6 +274,13 @@ export function ProofWorkspace({
     setFilter("open");
     setShowPins(true);
     setDraft(point);
+  };
+
+  const togglePinning = () => {
+    if (!pinning && !caps.signedIn) return actions.requireSignIn();
+    setPinning(!pinning);
+    setDraft(null);
+    if (!pinning) setSheetOpen(false); // room to see where you're tapping
   };
 
   const pickTool = useCallback(
@@ -408,16 +426,89 @@ export function ProofWorkspace({
 
   if (!version) return null;
 
-  // The comments card floats over the canvas; center controls in what's left.
-  const panelOpen = drawer && !compare;
+  // The comments card floats over the canvas; center controls in what's left. Phones use the sheet instead.
+  const panelOpen = drawer && !compare && !phone;
   const visibleCenter = panelOpen ? `calc((100% - ${PANEL_SPACE}px) / 2)` : "50%";
   const showRail = !compare && (canEditPage || caps.canComment);
   const hint =
-    compare || draft || !caps.canComment || threads.length > 0 || pageImages.length === 0
+    compare || draft || !caps.canComment || pageImages.length === 0
       ? null
-      : tool === "comment"
-        ? "Click an image to leave a pin"
-        : "Press C (or pick the comment tool) to leave a pin";
+      : phone
+        ? pinning
+          ? "Tap the design to pin a comment"
+          : threads.length === 0
+            ? "Tap Comment to leave feedback"
+            : null
+        : threads.length > 0
+          ? null
+          : tool === "comment"
+            ? "Click an image to leave a pin"
+            : "Press C (or pick the comment tool) to leave a pin";
+  const openCount = threads.filter((t) => !t.root.resolved).length;
+  const canCopyImage = !!selectedImage || pageImages.length === 1;
+
+  const commentsPanel = (bare: boolean) => (
+    <CommentsPanel
+      bare={bare}
+      threads={threads}
+      versionNumber={version.version_number}
+      otherVersionComments={otherVersionComments}
+      activeId={activeId}
+      onSelect={(id) => selectThread(id)}
+      filter={filter}
+      onFilter={(f) => {
+        setFilter(f);
+        setActiveId(null);
+      }}
+      showPins={showPins}
+      onTogglePins={() => setShowPins((v) => !v)}
+      canComment={caps.canComment}
+      canResolve={caps.canResolve}
+      signedIn={caps.signedIn}
+      currentUserId={caps.currentUserId}
+      onRequireSignIn={actions.requireSignIn}
+      onReply={async (parentId, body) => {
+        try {
+          await actions.addReply({ versionId: version.id, parentId, body });
+        } catch (error) {
+          toast(errorMessage(error), "error");
+          throw error;
+        }
+      }}
+      onResolve={async (id, resolved) => {
+        try {
+          await actions.setResolved(id, resolved);
+          if (resolved && activeId === id) setActiveId(null);
+          toast(resolved ? "Resolved" : "Reopened", "success");
+        } catch (error) {
+          toast(errorMessage(error), "error");
+        }
+      }}
+      onDelete={
+        actions.deleteComment
+          ? async (id) => {
+              try {
+                await actions.deleteComment?.(id);
+                if (activeId === id) setActiveId(null);
+              } catch (error) {
+                toast(errorMessage(error), "error");
+              }
+            }
+          : undefined
+      }
+      onCopyPinLink={async (id) => {
+        await copyText(links.pin(id, version.id));
+        toast("Link to pin copied", "success");
+      }}
+      onCopySummary={() => void copySummary()}
+    />
+  );
+
+  const postPin = async (body: string) => {
+    if (!draft) return;
+    await actions.addPin({ versionId: version.id, itemId: draft.itemId, x: draft.x, y: draft.y, body });
+    setDraft(null);
+  };
 
   return (
     <div className="flex h-full flex-col bg-canvas">
@@ -458,30 +549,39 @@ export function ProofWorkspace({
       />
 
       {/* Top bar */}
-      <header className="z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas/95 px-3 backdrop-blur">
+      <header className="z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-canvas/95 px-3 backdrop-blur max-md:box-content max-md:gap-2 max-md:pt-[env(safe-area-inset-top)]">
         {nav.onBack ? (
-          <Button variant="ghost" size="sm" icon={<ArrowLeft className="size-3.5" />} onClick={nav.onBack} className="max-w-48">
-            <span className="truncate">{nav.backLabel}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<ArrowLeft className="size-3.5" />}
+            onClick={nav.onBack}
+            aria-label={`Back to ${nav.backLabel}`}
+            className="max-w-48 max-md:size-8 max-md:px-0"
+          >
+            <span className="truncate max-md:hidden">{nav.backLabel}</span>
           </Button>
         ) : (
           <span className="flex items-center gap-2 pl-1.5 text-[13px] text-muted">
             <LogoMark className="size-5" />
-            <span className="max-w-40 truncate">{nav.backLabel}</span>
+            <span className="max-w-40 truncate max-md:hidden">{nav.backLabel}</span>
           </span>
         )}
-        <span className="h-5 w-px bg-line" />
+        <span className="h-5 w-px bg-line max-md:hidden" />
 
-        <div className="flex min-w-0 items-center gap-2.5">
+        {/* Phones: the title on top, version and status underneath. */}
+        <div className="flex min-w-0 items-center gap-2.5 max-md:flex-1 max-md:flex-col max-md:items-start max-md:gap-0.5">
           {actions.rename ? (
             <EditableText
               value={asset.title}
               onSave={(title) => actions.rename?.(title)}
-              className="max-w-72 truncate text-[14px] font-semibold tracking-tight"
+              className="max-w-72 truncate text-[14px] font-semibold tracking-tight max-md:max-w-full"
               maxLength={200}
             />
           ) : (
-            <h1 className="truncate text-[14px] font-semibold tracking-tight">{asset.title}</h1>
+            <h1 className="max-w-full truncate text-[14px] font-semibold tracking-tight">{asset.title}</h1>
           )}
+          <div className="flex shrink-0 items-center gap-2.5 max-md:gap-1.5">
           <Menu
             align="start"
             trigger={(p) => (
@@ -526,6 +626,7 @@ export function ProofWorkspace({
             status={asset.status}
             onChange={caps.canSetStatus && actions.setStatus ? (s) => void actions.setStatus?.(s) : undefined}
           />
+          </div>
         </div>
 
         {nav.total > 1 && (
@@ -556,7 +657,9 @@ export function ProofWorkspace({
             </div>
           )}
 
-          <IconButton label={selectedImage || pageImages.length === 1 ? "Copy image" : "Copy image (select one first)"} onClick={copyImage}>
+          {/* Phones: these move to the ⋯ menu and the bar under the canvas. */}
+          <div className="contents max-md:hidden">
+          <IconButton label={canCopyImage ? "Copy image" : "Copy image (select one first)"} onClick={copyImage}>
             <Copy className="size-4" />
           </IconButton>
           <Menu
@@ -596,44 +699,72 @@ export function ProofWorkspace({
             </Button>
           )}
 
-          {caps.canApprove && (
-            <div className="flex items-center">
-              <Button
-                size="sm"
-                variant={myDecision?.decision === "approved" ? "soft" : "primary"}
-                icon={<BadgeCheck className="size-3.5" />}
-                onClick={() => void decide("approved")}
-                className={cn("rounded-r-none", myDecision?.decision === "approved" && "text-status-approved-ink")}
-              >
-                {myDecision?.decision === "approved" ? "Approved" : "Approve design"}
-              </Button>
-              <Menu
-                trigger={(p) => (
-                  <button
-                    type="button"
-                    {...p}
-                    aria-label="More review decisions"
-                    className={cn(
-                      "flex h-7 items-center rounded-r-md border-l px-1.5 transition",
-                      myDecision?.decision === "approved"
-                        ? "border-press bg-hover text-ink hover:bg-press"
-                        : "border-white/15 bg-ink text-white hover:bg-[#33332f]",
-                    )}
-                  >
-                    <ChevronDown className="size-3.5" />
-                  </button>
-                )}
-              >
-                <MenuItem icon={<Undo2 className="size-3.5" />} onSelect={() => void decide("changes_requested")}>
-                  Request changes
-                </MenuItem>
-              </Menu>
-            </div>
-          )}
+          {caps.canApprove && <ApproveButton decision={myDecision?.decision} onDecide={(d) => void decide(d)} />}
 
           <IconButton label={drawer ? "Hide comments" : "Show comments"} active={drawer && !compare} onClick={() => setDrawer((v) => !v)}>
             <MessageSquare className="size-4" />
           </IconButton>
+          </div>
+
+          <div className="md:hidden">
+            <Menu
+              align="end"
+              trigger={(p) => (
+                <IconButton {...p} label="More">
+                  <MoreHorizontal className="size-4" />
+                </IconButton>
+              )}
+            >
+              {nav.onPrev && (
+                <MenuItem icon={<ChevronLeft className="size-3.5" />} onSelect={nav.onPrev} hint={`${nav.index + 1} / ${nav.total}`}>
+                  Previous canvas
+                </MenuItem>
+              )}
+              {nav.onNext && (
+                <MenuItem icon={<ChevronRight className="size-3.5" />} onSelect={nav.onNext} hint={`${nav.index + 1} / ${nav.total}`}>
+                  Next canvas
+                </MenuItem>
+              )}
+              {(nav.onPrev || nav.onNext) && <MenuSeparator />}
+              <MenuItem
+                icon={<Link2 className="size-3.5" />}
+                onSelect={async () => {
+                  await copyText(links.creative());
+                  toast("Copied to clipboard", "success");
+                }}
+              >
+                Copy link to canvas
+              </MenuItem>
+              {activeId && (
+                <MenuItem
+                  icon={<Link2 className="size-3.5" />}
+                  onSelect={async () => {
+                    await copyText(links.pin(activeId, version.id));
+                    toast("Link to pin copied", "success");
+                  }}
+                >
+                  Copy link to selected pin
+                </MenuItem>
+              )}
+              <MenuItem icon={<ClipboardList className="size-3.5" />} onSelect={() => void copySummary()}>
+                Copy feedback summary
+              </MenuItem>
+              {canCopyImage && (
+                <MenuItem icon={<Copy className="size-3.5" />} onSelect={copyImage}>
+                  Copy image
+                </MenuItem>
+              )}
+              {actions.share && (
+                <MenuItem icon={<Share2 className="size-3.5" />} onSelect={actions.share}>
+                  Share…
+                </MenuItem>
+              )}
+              <MenuSeparator />
+              <MenuItem icon={showPins ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />} onSelect={() => setShowPins((v) => !v)}>
+                {showPins ? "Hide pins" : "Show pins"}
+              </MenuItem>
+            </Menu>
+          </div>
           {trailing}
         </div>
       </header>
@@ -648,16 +779,20 @@ export function ProofWorkspace({
               ids={{ assetId: asset.id, versionId: version.id }}
               items={pageItems}
               urlFor={urlFor}
-              tool={tool}
+              tool={activeTool}
               canEdit={canEditPage}
               pins={pins}
               showPins={showPins}
               activePinId={activeId}
-              onPinSelect={(id) => selectThread(id, false)}
+              onPinSelect={(id) => {
+                selectThread(id, false);
+                if (phone) setSheetOpen(true);
+              }}
               onPlace={place}
               onBackgroundClick={() => {
                 setDraft(null);
                 setActiveId(null);
+                if (phone) setSheetOpen(false);
               }}
               draft={draft}
               draftNumber={nextPinNumber}
@@ -672,23 +807,16 @@ export function ProofWorkspace({
               onZoomChange={(k) => setZoom(Math.round(k * 100))}
               fitKey={version.id}
               insetRight={panelOpen ? PANEL_SPACE : 0}
-              renderDraft={(placement) => (
-                <Composer
-                  placement={placement}
-                  onCancel={() => setDraft(null)}
-                  onSubmit={async (body) => {
-                    if (!draft) return;
-                    await actions.addPin({ versionId: version.id, itemId: draft.itemId, x: draft.x, y: draft.y, body });
-                    setDraft(null);
-                  }}
-                />
-              )}
+              insetBottom={phone ? dockHeight : 0}
+              renderDraft={
+                phone ? undefined : (placement) => <Composer placement={placement} onCancel={() => setDraft(null)} onSubmit={postPin} />
+              }
             />
           )}
 
           {/* Tool rail */}
           {showRail && (
-            <div className="absolute top-1/2 left-4 z-30 flex -translate-y-1/2 flex-col gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-lift backdrop-blur">
+            <div className="absolute top-1/2 left-4 z-30 flex -translate-y-1/2 flex-col gap-1 rounded-xl border border-line bg-surface/95 p-1 shadow-lift backdrop-blur max-md:hidden">
               <IconButton label="Select and move (V)" active={tool === "select"} onClick={() => pickTool("select")}>
                 <MousePointer2 className="size-4" />
               </IconButton>
@@ -731,7 +859,7 @@ export function ProofWorkspace({
               style={{ left: visibleCenter }}
               className="absolute bottom-5 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-line bg-surface/95 p-1 shadow-lift backdrop-blur transition-[left] duration-300 ease-out"
             >
-              <IconButton label="Zoom out (−)" size="sm" onClick={() => canvas.current?.zoomBy(0.8)}>
+              <IconButton label="Zoom out (−)" size="sm" onClick={() => canvas.current?.zoomBy(0.8)} className="max-md:hidden">
                 <Minus className="size-3.5" />
               </IconButton>
               <Menu
@@ -752,18 +880,18 @@ export function ProofWorkspace({
                   </MenuItem>
                 ))}
               </Menu>
-              <IconButton label="Zoom in (+)" size="sm" onClick={() => canvas.current?.zoomBy(1.25)}>
+              <IconButton label="Zoom in (+)" size="sm" onClick={() => canvas.current?.zoomBy(1.25)} className="max-md:hidden">
                 <Plus className="size-3.5" />
               </IconButton>
               <IconButton label="Fit to screen (0)" size="sm" onClick={() => canvas.current?.fit()}>
                 <Maximize className="size-3.5" />
               </IconButton>
-              <span className="mx-1 h-4 w-px bg-line" />
-              <IconButton label={showPins ? "Hide pins (P)" : "Show pins (P)"} size="sm" onClick={() => setShowPins((v) => !v)}>
+              <span className="mx-1 h-4 w-px bg-line max-md:hidden" />
+              <IconButton label={showPins ? "Hide pins (P)" : "Show pins (P)"} size="sm" onClick={() => setShowPins((v) => !v)} className="max-md:hidden">
                 {showPins ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
               </IconButton>
               {versions.length > 1 && (
-                <IconButton label="Compare versions (⇧C)" size="sm" onClick={() => setCompare(true)}>
+                <IconButton label="Compare versions (⇧C)" size="sm" onClick={() => setCompare(true)} className="max-md:hidden">
                   <Columns2 className="size-3.5" />
                 </IconButton>
               )}
@@ -773,9 +901,9 @@ export function ProofWorkspace({
           {!compare && !isLatest && caps.canUpload && (
             <div
               style={{ left: visibleCenter }}
-              className="absolute top-4 z-20 flex -translate-x-1/2 animate-fade-in items-center gap-2 rounded-full border border-line bg-surface/95 py-1 pr-1 pl-3.5 text-[12px] text-muted shadow-lift backdrop-blur transition-[left] duration-300"
+              className="absolute top-4 z-20 flex -translate-x-1/2 animate-fade-in items-center gap-2 rounded-full border border-line bg-surface/95 py-1 pr-1 pl-3.5 text-[12px] whitespace-nowrap text-muted shadow-lift backdrop-blur transition-[left] duration-300"
             >
-              Viewing v{version.version_number}. Older versions are read-only.
+              Viewing v{version.version_number}.<span className="max-md:hidden"> Older versions are read-only.</span>
               <button
                 type="button"
                 onClick={() => setPickedVersionId(null)}
@@ -789,7 +917,7 @@ export function ProofWorkspace({
           {hint && showPins && (isLatest || !caps.canUpload) && (
             <div
               style={{ left: visibleCenter }}
-              className="pointer-events-none absolute top-4 z-20 -translate-x-1/2 animate-fade-in rounded-full bg-ink/90 px-3.5 py-1.5 text-[12px] text-white shadow-lift transition-[left] duration-300"
+              className="pointer-events-none absolute top-4 z-20 -translate-x-1/2 animate-fade-in rounded-full bg-ink/90 px-3.5 py-1.5 text-[12px] whitespace-nowrap text-white shadow-lift transition-[left] duration-300"
             >
               {hint}
             </div>
@@ -800,67 +928,93 @@ export function ProofWorkspace({
             <div
               aria-hidden={!drawer}
               className={cn(
-                "absolute top-3 right-3 bottom-3 z-20 w-[340px] transition-[transform,opacity] duration-300 ease-out",
+                "absolute top-3 right-3 bottom-3 z-20 w-[340px] transition-[transform,opacity] duration-300 ease-out max-md:hidden",
                 drawer ? "translate-x-0 opacity-100" : "pointer-events-none translate-x-[calc(100%+16px)] opacity-0",
               )}
             >
-              <CommentsPanel
-                threads={threads}
-                versionNumber={version.version_number}
-                otherVersionComments={otherVersionComments}
-                activeId={activeId}
-                onSelect={(id) => selectThread(id)}
-                filter={filter}
-                onFilter={(f) => {
-                  setFilter(f);
-                  setActiveId(null);
-                }}
-                showPins={showPins}
-                onTogglePins={() => setShowPins((v) => !v)}
-                canComment={caps.canComment}
-                canResolve={caps.canResolve}
-                signedIn={caps.signedIn}
-                currentUserId={caps.currentUserId}
-                onRequireSignIn={actions.requireSignIn}
-                onReply={async (parentId, body) => {
-                  try {
-                    await actions.addReply({ versionId: version.id, parentId, body });
-                  } catch (error) {
-                    toast(errorMessage(error), "error");
-                    throw error;
-                  }
-                }}
-                onResolve={async (id, resolved) => {
-                  try {
-                    await actions.setResolved(id, resolved);
-                    if (resolved && activeId === id) setActiveId(null);
-                    toast(resolved ? "Resolved" : "Reopened", "success");
-                  } catch (error) {
-                    toast(errorMessage(error), "error");
-                  }
-                }}
-                onDelete={
-                  actions.deleteComment
-                    ? async (id) => {
-                        try {
-                          await actions.deleteComment?.(id);
-                          if (activeId === id) setActiveId(null);
-                        } catch (error) {
-                          toast(errorMessage(error), "error");
-                        }
-                      }
-                    : undefined
-                }
-                onCopyPinLink={async (id) => {
-                  await copyText(links.pin(id, version.id));
-                  toast("Link to pin copied", "success");
-                }}
-                onCopySummary={() => void copySummary()}
-              />
+              {commentsPanel(false)}
+            </div>
+          )}
+
+          {/* Phones: the pin composer or the comments sheet, over the bottom of the canvas. */}
+          {!compare && (
+            <div ref={dockRef} className={cn("absolute inset-x-0 bottom-0 z-30 md:hidden", phone && sheetOpen && !draft && "h-[55%]")}>
+              {phone && draft ? (
+                <PhoneComposer number={nextPinNumber} onCancel={() => setDraft(null)} onSubmit={postPin} />
+              ) : phone && sheetOpen ? (
+                <PhoneSheet onClose={() => setSheetOpen(false)}>{commentsPanel(true)}</PhoneSheet>
+              ) : null}
             </div>
           )}
         </div>
       </div>
+
+      {!compare && (
+        <PhoneReviewBar
+          openCount={openCount}
+          sheetOpen={sheetOpen}
+          onToggleSheet={() => setSheetOpen((v) => !v)}
+          canComment={caps.canComment}
+          pinning={pinning}
+          onTogglePinning={togglePinning}
+          approve={
+            caps.canApprove ? (
+              <ApproveButton decision={myDecision?.decision} onDecide={(d) => void decide(d)} label="Approve" size="md" menuSide="top" />
+            ) : undefined
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+/** Approve, with Request changes in its menu. Shows "Approved" once you have. */
+function ApproveButton({
+  decision,
+  onDecide,
+  label = "Approve design",
+  size = "sm",
+  menuSide,
+}: {
+  decision: ApprovalDecision | undefined;
+  onDecide: (decision: ApprovalDecision) => void;
+  label?: string;
+  size?: "sm" | "md";
+  menuSide?: "top";
+}) {
+  const approved = decision === "approved";
+  return (
+    <div className="flex items-center">
+      <Button
+        size={size}
+        variant={approved ? "soft" : "primary"}
+        icon={<BadgeCheck className="size-3.5" />}
+        onClick={() => onDecide("approved")}
+        className={cn("rounded-r-none", approved && "text-status-approved-ink")}
+      >
+        {approved ? "Approved" : label}
+      </Button>
+      <Menu
+        side={menuSide}
+        trigger={(p) => (
+          <button
+            type="button"
+            {...p}
+            aria-label="More review decisions"
+            className={cn(
+              "flex items-center border-l transition",
+              size === "sm" ? "h-7 rounded-r-md px-1.5" : "h-8.5 rounded-r-lg px-2",
+              approved ? "border-press bg-hover text-ink hover:bg-press" : "border-white/15 bg-ink text-white hover:bg-[#33332f]",
+            )}
+          >
+            <ChevronDown className="size-3.5" />
+          </button>
+        )}
+      >
+        <MenuItem icon={<Undo2 className="size-3.5" />} onSelect={() => onDecide("changes_requested")}>
+          Request changes
+        </MenuItem>
+      </Menu>
     </div>
   );
 }

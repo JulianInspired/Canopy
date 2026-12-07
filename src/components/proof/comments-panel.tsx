@@ -31,6 +31,8 @@ interface CommentsPanelProps {
   onDelete?: (id: string) => Promise<void>;
   onCopyPinLink: (id: string) => void;
   onCopySummary: () => void;
+  /** Inside the phone sheet, which draws its own edge: no border, corners or shadow. */
+  bare?: boolean;
 }
 
 export function CommentsPanel(props: CommentsPanelProps) {
@@ -48,8 +50,13 @@ export function CommentsPanel(props: CommentsPanelProps) {
   }, [activeId]);
 
   return (
-    <aside className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas/95 shadow-lift backdrop-blur-md">
-      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
+    <aside
+      className={cn(
+        "flex h-full w-full flex-col overflow-hidden",
+        !props.bare && "rounded-2xl border border-line bg-canvas/95 shadow-lift backdrop-blur-md",
+      )}
+    >
+      <div className={cn("flex items-center justify-between gap-2 px-4 pb-3", props.bare ? "pt-1" : "pt-4")}>
         <div className="inline-flex rounded-lg bg-hover p-0.5 text-[12.5px] font-medium">
           {(["open", "resolved"] as const).map((key) => (
             <button
@@ -88,7 +95,12 @@ export function CommentsPanel(props: CommentsPanelProps) {
                 : !props.canComment
                   ? "This link is view-only."
                   : props.signedIn
-                    ? "Pick the comment tool (C), then click any image to drop a pin."
+                    ? (
+                        <>
+                          <span className="pointer-coarse:hidden">Pick the comment tool (C), then click any image to drop a pin.</span>
+                          <span className="hidden pointer-coarse:inline">Tap Comment, then tap the design to drop a pin.</span>
+                        </>
+                      )
                     : "Sign in with Google to leave feedback."}
             </p>
             {props.canComment && !props.signedIn && filter === "open" && (

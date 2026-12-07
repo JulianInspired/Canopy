@@ -707,3 +707,14 @@
     scrollbar-color: #dcd9d1 transparent;
   }
 }
+
+/* iPhone zooms the whole page into any text box under 16px when you tap into it, and stays
+   zoomed. So on phones every field types at 16px. Unlayered on purpose: it beats the size
+   utilities on individual fields. */
+@media (pointer: coarse) and (max-width: 767px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}

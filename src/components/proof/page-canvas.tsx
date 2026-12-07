@@ -100,6 +100,8 @@ interface PageCanvasProps {
   fitKey?: string;
   /** Space covered on the right by a floating panel; fit and focus centre in what's left. */
   insetRight?: number;
+  /** Space covered at the bottom (the phone comments sheet or composer); same idea as insetRight. */
+  insetBottom?: number;
   /** Space kept free at the bottom when fitting (floating toolbar). */
   fitBottomInset?: number;
   className?: string;
@@ -108,11 +110,18 @@ interface PageCanvasProps {
 
 type Gesture =
   | { kind: "pan"; startX: number; startY: number; vx: number; vy: number; moved: boolean; place: boolean }
+  /** Two fingers: `dist` and the midpoint are where they started, `view` the view at that moment. */
+  | { kind: "pinch"; dist: number; midX: number; midY: number; view: View; moved: true }
   | { kind: "move"; id: string; startX: number; startY: number; origin: Rect; moved: boolean }
   | { kind: "resize"; id: string; startX: number; startY: number; origin: Rect; ratio: number | null; moved: boolean };
 
 const MIN_K = 0.02;
 const MAX_K = 8;
+/** A finger wobbles more than a mouse, so a tap allows a little more movement. */
+const TAP_SLOP = { mouse: 4, touch: 8 };
+/** Two taps within this long and this close are a double-tap. */
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_PX = 30;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
 const isEditable = (t: EventTarget | null) =>
@@ -136,6 +145,8 @@ function labelDefaults(k: number): { size: LabelSize; width: number } {
  * Select tool: click to select, drag to move, corner handle to resize,
  * double-click an image to enlarge or empty space to add a label.
  * Comment tool: click an image to drop a pin; drag to pan.
+ * Touch: one finger pans (or taps, as a click), two fingers pinch to zoom,
+ * and a double-tap zooms in on the spot (or back out to fit).
  */
 export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function PageCanvas(props, ref) {
   const {
@@ -167,6 +178,7 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
     fitOnLoad = true,
     fitKey,
     insetRight = 0,
+    insetBottom = 0,
     fitBottomInset = 56,
     className,
     children,
@@ -187,6 +199,9 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
   const [spaceDown, setSpaceDown] = useState(false);
   const [panning, setPanning] = useState(false);
   const gesture = useRef<Gesture | null>(null);
+  const touches = useRef(new Map<number, Point>()); // fingers on the canvas, by pointer id
+  const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
+  const lastPointer = useRef<string>("mouse");
   const animation = useRef<number | null>(null);
   const lastFit = useRef<{ key: string | undefined; sig: string } | null>(null);
   const pendingFocus = useRef<{ pin: PinDraft; zoom?: boolean } | null>(null);
@@ -238,11 +253,12 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
   }, []);
 
   const visibleWidth = Math.max(120, box.w - insetRight);
+  const visibleHeight = Math.max(120, box.h - insetBottom);
 
   const center = useCallback((): Point => {
     const v = viewRef.current;
-    return { x: (visibleWidth / 2 - v.x) / v.k, y: (box.h / 2 - v.y) / v.k };
-  }, [box.h, visibleWidth]);
+    return { x: (visibleWidth / 2 - v.x) / v.k, y: (visibleHeight / 2 - v.y) / v.k };
+  }, [visibleHeight, visibleWidth]);
 
   const bounds = useMemo(() => boundsOf(items.map(rectOf)), [items, rectOf]);
   const signature = bounds
@@ -251,10 +267,11 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
 
   const fitView = useCallback((): View | null => {
     if (!box.w || !box.h) return null;
-    if (!bounds) return { k: 1, x: visibleWidth / 2, y: box.h / 2 };
-    const pad = clamp(Math.min(visibleWidth, box.h) * 0.07, 24, 72);
+    if (!bounds) return { k: 1, x: visibleWidth / 2, y: visibleHeight / 2 };
+    const pad = clamp(Math.min(visibleWidth, visibleHeight) * 0.07, 24, 72);
     const availW = visibleWidth - pad * 2;
-    const availH = box.h - pad * 2 - fitBottomInset;
+    // A sheet over the bottom also covers the floating toolbar, so only one of them needs room.
+    const availH = visibleHeight - pad * 2 - (insetBottom > 0 ? 0 : fitBottomInset);
     const cap = Math.max(bounds.width, bounds.height) < 600 ? 3 : 1; // don't blow up big art; do enlarge icons
     const k = clamp(Math.min(availW / bounds.width, availH / bounds.height, cap), MIN_K, MAX_K);
     return {
@@ -262,7 +279,7 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
       x: (visibleWidth - bounds.width * k) / 2 - bounds.x * k,
       y: pad + (availH - bounds.height * k) / 2 - bounds.y * k,
     };
-  }, [bounds, box.h, box.w, fitBottomInset, visibleWidth]);
+  }, [bounds, box.h, box.w, fitBottomInset, insetBottom, visibleHeight, visibleWidth]);
 
   const focusView = useCallback(
     (base: View, pin: PinDraft, zoom?: boolean): View | null => {
@@ -272,9 +289,9 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
       const k = zoom ? clamp(Math.max(base.k, Math.min(4, Math.max(1, base.k * 1.75))), MIN_K, MAX_K) : base.k;
       const wx = r.x + (pin.x / 100) * r.width;
       const wy = r.y + (pin.y / 100) * r.height;
-      return { k, x: visibleWidth / 2 - wx * k, y: box.h / 2 - wy * k };
+      return { k, x: visibleWidth / 2 - wx * k, y: visibleHeight / 2 - wy * k };
     },
-    [box.w, box.h, items, rectOf, visibleWidth],
+    [box.w, items, rectOf, visibleHeight, visibleWidth],
   );
 
   const stopAnimation = () => {
@@ -410,11 +427,11 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
       },
       zoomBy(factor) {
         const v = viewRef.current;
-        animateTo(zoomAround(v, visibleWidth / 2, box.h / 2, v.k * factor), 180);
+        animateTo(zoomAround(v, visibleWidth / 2, visibleHeight / 2, v.k * factor), 180);
       },
       zoomTo(k) {
         const v = viewRef.current;
-        animateTo(zoomAround(v, visibleWidth / 2, box.h / 2, k), 220);
+        animateTo(zoomAround(v, visibleWidth / 2, visibleHeight / 2, k), 220);
       },
       focusPin(pin, options) {
         if (!lastFit.current) {
@@ -429,8 +446,28 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
       },
       center,
     }),
-    [addText, animateTo, box.h, center, editable, fitView, focusView, visibleWidth],
+    [addText, animateTo, center, editable, fitView, focusView, visibleHeight, visibleWidth],
   );
+
+  // When something covers more of the canvas (a sheet opens, the keyboard comes up, the
+  // comments card slides in), bring the pin you're working on back into the part still visible.
+  const lastVisible = useRef({ w: visibleWidth, h: visibleHeight });
+  useEffect(() => {
+    const before = lastVisible.current;
+    lastVisible.current = { w: visibleWidth, h: visibleHeight };
+    if (visibleWidth >= before.w && visibleHeight >= before.h) return;
+    const target = draft ?? pins.find((p) => p.id === activePinId);
+    const item = target && items.find((i) => i.id === target.itemId);
+    if (!target || !item || !lastFit.current) return;
+    const r = rectOf(item);
+    const v = viewRef.current;
+    const left = v.x + (r.x + (target.x / 100) * r.width) * v.k;
+    const top = v.y + (r.y + (target.y / 100) * r.height) * v.k;
+    const margin = 24;
+    if (left >= margin && left <= visibleWidth - margin && top >= margin + 26 && top <= visibleHeight - margin) return;
+    const next = focusView(v, target);
+    if (next) animateTo(next, 300);
+  }, [activePinId, animateTo, draft, focusView, items, pins, rectOf, visibleHeight, visibleWidth]);
 
   // ---- input: wheel, keys, paste ---------------------------------------------
   useEffect(() => {
@@ -450,8 +487,16 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
         commit({ ...v, x: v.x - event.deltaX * scale, y: v.y - event.deltaY * scale });
       }
     };
+    // iOS Safari zooms the whole page on a pinch (its own gesture events), even with touch-action: none.
+    const onGesture = (event: Event) => event.preventDefault();
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    el.addEventListener("gesturestart", onGesture);
+    el.addEventListener("gesturechange", onGesture);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("gesturestart", onGesture);
+      el.removeEventListener("gesturechange", onGesture);
+    };
   }, [commit]);
 
   // Hold space to pan with a plain drag (Figma muscle memory).
@@ -526,10 +571,41 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
     return items.find((i) => i.id === id && i.kind === "image");
   };
 
+  /** Two fingers down: start pinching from where they are now (container coordinates). */
+  const startPinch = (): Gesture | null => {
+    const [a, b] = Array.from(touches.current.values());
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!a || !b || !rect) return null;
+    return {
+      kind: "pinch",
+      dist: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+      midX: (a.x + b.x) / 2 - rect.left,
+      midY: (a.y + b.y) / 2 - rect.top,
+      view: viewRef.current,
+      moved: true,
+    };
+  };
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 && event.button !== 1) return;
+    lastPointer.current = event.pointerType;
     const target = event.target as HTMLElement;
-    if (target.closest("[data-ui]") || target.closest("[data-editing]")) return;
+    const onUi = !!target.closest("[data-ui]") || !!target.closest("[data-editing]");
+    if (event.pointerType === "touch") {
+      // The first finger of a new touch: forget any finger whose lift we never saw (it ended off the canvas).
+      if (event.isPrimary) touches.current.clear();
+      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touches.current.size >= 2) {
+        // A second finger turns whatever the first one started into a pinch.
+        stopAnimation();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setLive(null);
+        setPanning(false);
+        gesture.current = startPinch();
+        return;
+      }
+    }
+    if (onUi) return;
     stopAnimation();
     const v = viewRef.current;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -580,11 +656,23 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (touches.current.has(event.pointerId)) touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const g = gesture.current;
     if (!g) return;
+    if (g.kind === "pinch") {
+      const [a, b] = Array.from(touches.current.values());
+      const rect = containerRef.current?.getBoundingClientRect();
+      if (!a || !b || !rect) return;
+      // Keep the page point that was under the fingers' midpoint under it as they spread and move.
+      const k = clamp((g.view.k * Math.hypot(b.x - a.x, b.y - a.y)) / g.dist, MIN_K, MAX_K);
+      const wx = (g.midX - g.view.x) / g.view.k;
+      const wy = (g.midY - g.view.y) / g.view.k;
+      commit({ k, x: (a.x + b.x) / 2 - rect.left - wx * k, y: (a.y + b.y) / 2 - rect.top - wy * k });
+      return;
+    }
     const dx = event.clientX - g.startX;
     const dy = event.clientY - g.startY;
-    if (!g.moved && Math.hypot(dx, dy) < 4) return;
+    if (!g.moved && Math.hypot(dx, dy) < (event.pointerType === "touch" ? TAP_SLOP.touch : TAP_SLOP.mouse)) return;
     g.moved = true;
     const k = viewRef.current.k;
     if (g.kind === "pan") {
@@ -599,13 +687,42 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
     }
   };
 
+  /** Double-tap: zoom in on the spot, or back out to fit when already zoomed in. */
+  const doubleTapZoom = (clientX: number, clientY: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    const fitted = fitView();
+    if (!rect || !fitted) return;
+    const v = viewRef.current;
+    if (v.k > fitted.k * 1.4) animateTo(fitted);
+    else animateTo(zoomAround(v, clientX - rect.left, clientY - rect.top, fitted.k * 2.5), 260);
+  };
+
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    touches.current.delete(event.pointerId);
     const g = gesture.current;
+    if (g?.kind === "pinch") {
+      // One finger lifted: carry on panning with the other, without counting it as a tap.
+      const [rest] = Array.from(touches.current.values());
+      const v = viewRef.current;
+      gesture.current = rest ? { kind: "pan", startX: rest.x, startY: rest.y, vx: v.x, vy: v.y, moved: true, place: false } : null;
+      lastTap.current = null;
+      return;
+    }
     gesture.current = null;
     setPanning(false);
     if (!g) return;
     if (!g.moved) {
       if (g.kind !== "pan") return;
+      if (event.pointerType === "touch" && !g.place) {
+        const now = performance.now();
+        const prev = lastTap.current;
+        if (prev && now - prev.time < DOUBLE_TAP_MS && Math.hypot(event.clientX - prev.x, event.clientY - prev.y) < DOUBLE_TAP_PX) {
+          lastTap.current = null;
+          doubleTapZoom(event.clientX, event.clientY);
+          return;
+        }
+        lastTap.current = { time: now, x: event.clientX, y: event.clientY };
+      }
       if (g.place) {
         const hit = imageAt(event.clientX, event.clientY);
         if (hit && onPlace) {
@@ -639,7 +756,7 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
   };
 
   const onDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (tool !== "select") return;
+    if (tool !== "select" || lastPointer.current === "touch") return; // touch has its own double-tap zoom
     const el = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
     if (!el || el.closest("[data-ui]") || el.closest("[data-editing]")) return;
     const id = el.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
@@ -798,7 +915,8 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => {
+      onPointerCancel={(event) => {
+        touches.current.delete(event.pointerId);
         gesture.current = null;
         setPanning(false);
         setLive(null);
@@ -806,6 +924,7 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
       onDoubleClick={onDoubleClick}
       onContextMenu={onContextMenu}
       onPointerOver={(e) => {
+        if (e.pointerType !== "mouse") return; // the Enlarge button is a hover thing; touch selects instead
         const target = e.target as HTMLElement;
         if (target.closest("[data-ui]")) return;
         setHoverId(target.closest<HTMLElement>("[data-item-id]")?.dataset.itemId ?? null);
@@ -963,13 +1082,13 @@ export const PageCanvas = forwardRef<PageCanvasHandle, PageCanvasProps>(function
           {renderDraft?.({
             ...draftScreen,
             side: draftScreen.left + 320 > visibleWidth ? "left" : "right",
-            containerHeight: box.h,
+            containerHeight: visibleHeight,
           })}
         </>
       )}
 
       {items.length === 0 && canEdit && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" style={{ right: insetRight }}>
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center" style={{ right: insetRight, bottom: insetBottom }}>
           <div className="max-w-sm animate-fade-in rounded-2xl border border-dashed border-[#d6d1c6] bg-surface/80 px-7 py-6 text-center shadow-soft backdrop-blur">
             <p className="text-[15px] font-semibold tracking-tight">This canvas is empty</p>
             <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
@@ -1036,6 +1155,7 @@ export function PinMarker({ left, top, label, active, resolved, draft, onClick }
       className={cn(
         "absolute z-30 flex h-[26px] min-w-[26px] -translate-y-full items-center justify-center rounded-[13px_13px_13px_3px] px-1.5 text-[11.5px] font-semibold tabular-nums ring-2 ring-white transition-[transform,background-color] duration-150 hover:scale-110",
         "origin-bottom-left shadow-[0_2px_8px_rgba(0,0,0,0.18)]",
+        "pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5", // a bigger target for fingers
         draft && "animate-pin-drop",
         active ? "z-40 scale-110 bg-accent text-white" : resolved ? "bg-white text-status-approved-ink opacity-80" : "bg-ink text-white",
       )}
