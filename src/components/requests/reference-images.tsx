@@ -1,9 +1,10 @@
 "use client";
 
-import { ImagePlus, Plus, RotateCcw, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { Camera, ImagePlus, Images, Plus, RotateCcw, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 import { CREATIVES_BUCKET } from "@/lib/env";
 import { attachmentPath, attachmentProblem, REQUEST_ATTACHMENTS } from "@/lib/requests";
+import { mayShrink, shrinkPhoto } from "@/lib/shrink-image";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import type { RequestAttachment } from "@/lib/types";
 import { dragHasFiles, readImageSize, uploadToSignedUrl, uploadWithProgress } from "@/lib/upload";
@@ -13,7 +14,10 @@ const ACCEPT = Object.keys(REQUEST_ATTACHMENTS.types).join(",");
 
 interface Reference {
   id: string;
+  /** What gets uploaded: the picked file, swapped for its shrunk copy once that's made. */
   file: File;
+  /** True once `file` has been through shrinkPhoto (so a retry doesn't redo it). */
+  ready?: boolean;
   name: string;
   preview: string;
   progress: number;
@@ -28,16 +32,21 @@ interface Options {
   requestId: string;
 }
 
-/** Screenshots arrive as "image.png"; give them a friendlier name. */
+/** Screenshots and camera shots arrive as "image.png" / "image.jpg"; give them a friendlier name. */
 function displayName(file: File, index: number) {
   if (file.name && !/^image\.\w+$/i.test(file.name)) return file.name;
   const ext = file.type.split("/")[1]?.replace("jpeg", "jpg") ?? "png";
-  return `Screenshot ${index}.${ext}`;
+  return `${file.type === "image/png" ? "Screenshot" : "Photo"} ${index}.${ext}`;
 }
+
+/** Problems worth saying before shrinking: photos (and oversized PNGs) are only judged once shrunk. */
+const earlyProblem = (file: File) =>
+  mayShrink(file, REQUEST_ATTACHMENTS.maxBytes) ? null : attachmentProblem(file);
 
 /**
  * Reference images for a request: they start uploading as soon as they're
- * added (dropped, pasted or picked), into the request's own folder.
+ * added (dropped, pasted, picked or taken with the camera), into the request's
+ * own folder. Big photos are shrunk first (lib/shrink-image).
  */
 export function useReferenceImages({ embedKey, workspaceId, requestId }: Options) {
   const [items, setItems] = useState<Reference[]>([]);
@@ -62,23 +71,33 @@ export function useReferenceImages({ embedKey, workspaceId, requestId }: Options
       patch(item.id, { status: "uploading", progress: 0 });
       const onProgress = (p: number) => patch(item.id, { progress: p });
       try {
+        let file = item.file;
+        let name = item.name;
+        if (!item.ready) {
+          // A HEIC this browser can't read stays as it is, and the check below says why it can't go.
+          file = await shrinkPhoto(item.file, REQUEST_ATTACHMENTS.maxBytes).catch(() => item.file);
+          if (file !== item.file) name = name.replace(/\.[^.]+$/, "") + ".jpg";
+          patch(item.id, { file, name, ready: true });
+        }
+        const problem = attachmentProblem({ name, type: file.type, size: file.size });
+        if (problem) throw new Error(problem);
         let path: string;
         if (embedKey) {
           const response = await fetch("/api/requests/upload", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ key: embedKey, request_id: requestId, type: item.file.type, size: item.file.size }),
+            body: JSON.stringify({ key: embedKey, request_id: requestId, type: file.type, size: file.size }),
           });
           const link = (await response.json().catch(() => null)) as { ok: boolean; path?: string; url?: string; error?: string } | null;
           if (!link?.ok || !link.path || !link.url) throw new Error(link?.error ?? "Couldn't upload that image.");
-          await uploadToSignedUrl(link.url, item.file, onProgress);
+          await uploadToSignedUrl(link.url, file, onProgress);
           path = link.path;
         } else {
           if (!workspaceId) throw new Error("No workspace to upload to.");
-          path = attachmentPath(workspaceId, requestId, item.file.type);
-          await uploadWithProgress(getSupabaseBrowser(), path, item.file, onProgress);
+          path = attachmentPath(workspaceId, requestId, file.type);
+          await uploadWithProgress(getSupabaseBrowser(), path, file, onProgress);
         }
-        const size = await readImageSize(item.file);
+        const size = await readImageSize(file);
         if (removed.current.has(item.id)) {
           if (!embedKey) void getSupabaseBrowser().storage.from(CREATIVES_BUCKET).remove([path]);
           return;
@@ -88,9 +107,9 @@ export function useReferenceImages({ embedKey, workspaceId, requestId }: Options
           progress: 1,
           attachment: {
             path,
-            name: item.name,
-            type: item.file.type,
-            size: item.file.size,
+            name,
+            type: file.type,
+            size: file.size,
             width: size?.width ?? null,
             height: size?.height ?? null,
           },
@@ -107,8 +126,8 @@ export function useReferenceImages({ embedKey, workspaceId, requestId }: Options
     (files: File[]) => {
       if (!files.length) return;
       const room = REQUEST_ATTACHMENTS.max - itemsRef.current.length;
-      const problems = files.map((f) => attachmentProblem(f)).filter(Boolean) as string[];
-      const usable = files.filter((f) => !attachmentProblem(f));
+      const problems = files.map(earlyProblem).filter(Boolean) as string[];
+      const usable = files.filter((f) => !earlyProblem(f));
       const taken = usable.slice(0, Math.max(room, 0));
       setNote(
         problems[0] ??
@@ -180,32 +199,41 @@ export function filesFrom(data: DataTransfer | null): File[] {
     .filter((f): f is File => !!f);
 }
 
-/** The References field: a drop zone, then thumbnails with upload progress. */
+/**
+ * The References field: a drop zone, then thumbnails with upload progress.
+ * Touch screens get Take photo (straight to the camera) and Choose photos instead of the drop zone.
+ */
 export function ReferenceImages({ state, dragging }: { state: ReferenceImagesState; dragging: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const { items, note } = state;
   const full = items.length >= REQUEST_ATTACHMENTS.max;
   const pick = () => input.current?.click();
+  const shoot = () => camera.current?.click();
+  const onFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    state.add(Array.from(event.target.files ?? []));
+    event.target.value = "";
+  };
 
   return (
     <div>
-      <input
-        ref={input}
-        type="file"
-        accept={ACCEPT}
-        multiple
-        hidden
-        onChange={(event) => {
-          state.add(Array.from(event.target.files ?? []));
-          event.target.value = "";
-        }}
-      />
+      <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={onFiles} />
+      {/* capture opens the back camera directly instead of the phone's chooser. */}
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onFiles} />
       {items.length === 0 ? (
+        <>
+        <div className="hidden gap-2.5 pointer-coarse:flex">
+          <PhoneButton onClick={shoot} icon={<Camera className="size-[18px]" />} label="Take photo" />
+          <PhoneButton onClick={pick} icon={<Images className="size-[18px]" />} label="Choose photos" />
+        </div>
+        <p className="mt-1.5 hidden text-[12.5px] text-ink/45 pointer-coarse:block">
+          Up to {REQUEST_ATTACHMENTS.max}. Big photos are made smaller before they send.
+        </p>
         <button
           type="button"
           onClick={pick}
           className={cn(
-            "flex w-full items-center gap-3.5 rounded-[18px] border border-dashed px-4 py-3.5 text-left transition-all duration-200",
+            "flex w-full items-center gap-3.5 rounded-[18px] border border-dashed px-4 py-3.5 text-left transition-all duration-200 pointer-coarse:hidden",
             dragging
               ? "scale-[1.01] border-inspired/60 bg-white/75 shadow-[0_0_0_4px_rgba(229,104,46,0.14)]"
               : "border-ink/15 bg-white/30 hover:border-ink/25 hover:bg-white/55",
@@ -228,6 +256,7 @@ export function ReferenceImages({ state, dragging }: { state: ReferenceImagesSta
             </span>
           </span>
         </button>
+        </>
       ) : (
         <div
           className={cn(
@@ -238,6 +267,17 @@ export function ReferenceImages({ state, dragging }: { state: ReferenceImagesSta
           {items.map((item) => (
             <Thumb key={item.id} item={item} onRemove={() => state.remove(item.id)} onRetry={() => state.retry(item.id)} />
           ))}
+          {!full && (
+            <button
+              type="button"
+              onClick={shoot}
+              aria-label="Take a photo"
+              title="Take a photo"
+              className="hidden size-[72px] items-center justify-center rounded-[16px] border border-dashed border-ink/20 bg-white/30 text-ink/45 transition-colors active:bg-white/60 pointer-coarse:flex"
+            >
+              <Camera className="size-5" />
+            </button>
+          )}
           {!full && (
             <button
               type="button"
@@ -257,6 +297,19 @@ export function ReferenceImages({ state, dragging }: { state: ReferenceImagesSta
         </p>
       )}
     </div>
+  );
+}
+
+function PhoneButton({ onClick, icon, label }: { onClick: () => void; icon: ReactNode; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-dashed border-ink/15 bg-white/40 px-2 py-3.5 text-[13.5px] font-medium whitespace-nowrap text-ink/75 transition-colors active:bg-white/70"
+    >
+      <span className="text-ink/55">{icon}</span>
+      {label}
+    </button>
   );
 }
 
