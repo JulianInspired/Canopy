@@ -20,7 +20,9 @@ export type Seg =
   | { kind: "project"; id: string; text: string }
   | { kind: "creative"; projectId: string; id: string; text: string }
   | { kind: "link"; href: string; text: string }
-  | { kind: "strong"; text: string };
+  | { kind: "strong"; text: string }
+  /** Someone in a story (the Activity feeds): their name, a little darker than the words around it. */
+  | { kind: "person"; id: string; text: string };
 
 export type Tone = "hello" | "fresh" | "alert" | "warn" | "waiting" | "request" | "ahead" | "info" | "good";
 export type Section = "fresh" | "attention" | "waiting" | "ahead" | "good";

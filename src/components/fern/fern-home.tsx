@@ -16,14 +16,15 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { FernAvatar, FernMark } from "@/components/fern/fern-mark";
+import { countTokens, Reveal, SegText, Typing, WORD_STEP } from "@/components/fern/fern-text";
 import { useWorkspace } from "@/components/providers/workspace";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
 import { loadFernData, type FernData } from "@/lib/data";
-import { composeBrief, plainText, SECTION_LABEL, SECTIONS, type Brief, type Note, type Seg, type Stat, type StatTone, type Tone } from "@/lib/fern";
+import { composeBrief, plainText, SECTION_LABEL, SECTIONS, type Brief, type Note, type Stat, type StatTone, type Tone } from "@/lib/fern";
 import { useNow } from "@/lib/hooks";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
 import type { Member, Project } from "@/lib/types";
@@ -303,74 +304,6 @@ export function FernHome() {
         </>
       )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Sentences
-// ---------------------------------------------------------------------------
-const LINK = "font-medium text-ink hl-text";
-
-function SegNode({ seg }: { seg: Seg }): ReactNode {
-  if (typeof seg === "string") return seg;
-  switch (seg.kind) {
-    case "project":
-      return (
-        <Link href={`/projects/${seg.id}`} className={LINK}>
-          {seg.text}
-        </Link>
-      );
-    case "creative":
-      return (
-        <Link href={seg.id ? `/projects/${seg.projectId}/creatives/${seg.id}` : `/projects/${seg.projectId}`} className={LINK}>
-          {seg.text}
-        </Link>
-      );
-    case "link":
-      return (
-        <Link href={seg.href} className={LINK}>
-          {seg.text}
-        </Link>
-      );
-    case "strong":
-      return <strong className="font-semibold text-ink">{seg.text}</strong>;
-  }
-}
-
-function SegText({ segs }: { segs: Seg[] }) {
-  return segs.map((seg, i) => <SegNode key={i} seg={seg} />);
-}
-
-const WORD_STEP = 24;
-
-function countTokens(segs: Seg[]): number {
-  return segs.reduce((n, seg) => n + (typeof seg === "string" ? seg.split(/\s+/).filter(Boolean).length : 1), 0);
-}
-
-/** A sentence that settles in word by word. Re-key it to play again. */
-function Reveal({ segs, delay = 0 }: { segs: Seg[]; delay?: number }) {
-  let index = 0;
-  const word = (content: ReactNode, key: string) => (
-    <span key={key} className="inline-block motion-safe:animate-fern-word" style={{ animationDelay: `${delay + index++ * WORD_STEP}ms` }}>
-      {content}
-    </span>
-  );
-  return segs.map((seg, i) =>
-    typeof seg === "string" ? (
-      <Fragment key={i}>{seg.split(/(\s+)/).map((part, j) => (part.trim() ? word(part, `${i}-${j}`) : part))}</Fragment>
-    ) : (
-      word(<SegNode seg={seg} />, String(i))
-    ),
-  );
-}
-
-function Typing() {
-  return (
-    <span className="inline-flex items-center gap-1" aria-hidden>
-      {[0, 1, 2].map((i) => (
-        <span key={i} className="size-1.5 rounded-full bg-fern motion-safe:animate-fern-dot" style={{ animationDelay: `${i * 160}ms` }} />
-      ))}
-    </span>
   );
 }
 
