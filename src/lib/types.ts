@@ -181,6 +181,8 @@ export interface Comment {
   resolved: boolean;
   resolved_at: string | null;
   author_id: string;
+  /** Members named with @ (migration 013; missing before it). */
+  mentions?: string[];
   created_at: string;
   updated_at: string;
   author: PublicProfile | null;
@@ -242,6 +244,30 @@ export interface ActivityItem {
   meta: Record<string, unknown>;
   created_at: string;
   actor: PublicProfile | null;
+  asset: { id: string; title: string } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (migration 013): the bell's list, one row per person.
+// ---------------------------------------------------------------------------
+export type NotificationKind = "mention" | "reply" | "comment" | "assigned" | "approved" | "changes_requested";
+
+export interface AppNotification {
+  id: string;
+  workspace_id: string;
+  kind: NotificationKind;
+  actor_id: string | null;
+  project_id: string;
+  asset_id: string | null;
+  comment_id: string | null;
+  /** The thread's root pin, which links open (?pin=). */
+  pin_id: string | null;
+  pin_number: number | null;
+  excerpt: string;
+  read_at: string | null;
+  created_at: string;
+  actor: PublicProfile | null;
+  project: { id: string; name: string } | null;
   asset: { id: string; title: string } | null;
 }
 

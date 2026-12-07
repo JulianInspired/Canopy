@@ -3,6 +3,7 @@
 import { MessageSquare, MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
+import { MentionTextarea, type MentionPerson } from "@/components/ui/mention-textarea";
 import { useToast } from "@/components/ui/toast";
 import { cn, errorMessage } from "@/lib/utils";
 
@@ -68,10 +69,12 @@ export function PhoneSheet({ onClose, children }: { onClose: () => void; childre
 /** Writing a new pinned comment, docked at the bottom so the keyboard doesn't cover the spot. */
 export function PhoneComposer({
   number,
+  people,
   onSubmit,
   onCancel,
 }: {
   number: number;
+  people?: MentionPerson[];
   onSubmit: (body: string) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -99,10 +102,11 @@ export function PhoneComposer({
         </span>
         New comment on this spot
       </div>
-      <textarea
+      <MentionTextarea
         autoFocus
         value={body}
-        onChange={(event) => setBody(event.target.value)}
+        onChange={setBody}
+        people={people}
         onKeyDown={(event) => {
           if (event.key === "Escape") onCancel();
           if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -111,7 +115,7 @@ export function PhoneComposer({
           }
         }}
         rows={3}
-        placeholder="Leave feedback on this spot…"
+        placeholder={people?.length ? "Leave feedback… @ to mention" : "Leave feedback on this spot…"}
         className="block w-full resize-none rounded-lg bg-canvas px-3 py-2 text-base leading-relaxed outline-none placeholder:text-faint focus:bg-[#f7f6f2]"
       />
       <div className="mt-2 flex justify-end gap-2">

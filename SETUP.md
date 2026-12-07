@@ -148,6 +148,8 @@ Invites only match a confirmed email address, which Google sign-ins always are. 
 - **Sending a request with images says "Requests need a database update (migration 009)":** run `supabase/migrations/009_request_attachments.sql`.
 - **The Activity feed never shows status, assignee, due date or priority changes, or who accepted a request:** run `supabase/migrations/010_project_activity.sql`.
 - **Invite to Collab says "Invites need a database update (migration 012)":** run `supabase/migrations/012_workspace_invites.sql`.
+- **No bell at the top right, or @mentions don't notify anyone:** run `supabase/migrations/013_notifications.sql`, then reload Canopy.
+- **The bell only updates after a minute or a reload:** the `notifications` table isn't in Realtime. Migration 013 adds it to the `supabase_realtime` publication; check it's ticked under **Database → Publications → supabase_realtime**.
 - **Invite to Collab says "Canopy can't send email yet":** `RESEND_API_KEY` or a sender (`INVITES_EMAIL_FROM` or `REQUESTS_EMAIL_FROM`) is missing, or Canopy is running on localhost, where the link wouldn't open for anyone else. Use **Email in Gmail** meanwhile.
 - **Invite to Collab says "Canopy's email didn't send":** hover the message to see Resend's answer. Usually the sender isn't on a domain verified in Resend.
 - **A coworker you invited still lands in an empty workspace of their own:** they signed in with a different Google account than the email you invited, or used their own studio before. Invite the exact email they signed in with (hover their photo, top right, to see it); they're added straight away.

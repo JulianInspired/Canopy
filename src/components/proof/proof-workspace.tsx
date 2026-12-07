@@ -34,6 +34,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button, IconButton } from "@/components/ui/button";
 import { EditableText } from "@/components/ui/editable-text";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
+import { MentionTextarea, mentionsIn, type MentionPerson } from "@/components/ui/mention-textarea";
 import { Kbd } from "@/components/ui/misc";
 import { StatusSelect } from "@/components/ui/status";
 import { useToast } from "@/components/ui/toast";
@@ -72,8 +73,9 @@ export interface ProofCapabilities {
 
 export interface ProofActions {
   requireSignIn: () => void;
-  addPin: (input: { versionId: string; itemId: string; x: number; y: number; body: string }) => Promise<void>;
-  addReply: (input: { versionId: string; parentId: string; body: string }) => Promise<void>;
+  /** `mentions`: ids of the people named with @ (members only). */
+  addPin: (input: { versionId: string; itemId: string; x: number; y: number; body: string; mentions?: string[] }) => Promise<void>;
+  addReply: (input: { versionId: string; parentId: string; body: string; mentions?: string[] }) => Promise<void>;
   setResolved: (commentId: string, resolved: boolean) => Promise<void>;
   deleteComment?: (commentId: string) => Promise<void>;
   submitApproval: (input: { versionId: string; decision: ApprovalDecision }) => Promise<void>;
@@ -126,6 +128,8 @@ interface ProofWorkspaceProps {
   initialVersionId?: string | null;
   /** Extra controls rendered at the far right of the top bar (e.g. account). */
   trailing?: ReactNode;
+  /** Teammates who can be @mentioned (members only; share links and the demo leave it out). */
+  people?: MentionPerson[];
 }
 
 export function ProofWorkspace({
@@ -144,8 +148,11 @@ export function ProofWorkspace({
   initialPinId,
   initialVersionId,
   trailing,
+  people,
 }: ProofWorkspaceProps) {
   const toast = useToast();
+  // Everyone's @Name is picked out in comments; the @ list leaves out yourself.
+  const mentionable = useMemo(() => people?.filter((p) => p.id !== caps.currentUserId), [people, caps.currentUserId]);
   const canvas = useRef<PageCanvasHandle>(null);
   const versionInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
@@ -467,9 +474,11 @@ export function ProofWorkspace({
       signedIn={caps.signedIn}
       currentUserId={caps.currentUserId}
       onRequireSignIn={actions.requireSignIn}
+      people={people}
+      mentionable={mentionable}
       onReply={async (parentId, body) => {
         try {
-          await actions.addReply({ versionId: version.id, parentId, body });
+          await actions.addReply({ versionId: version.id, parentId, body, mentions: mentionsIn(body, people ?? []) });
         } catch (error) {
           toast(errorMessage(error), "error");
           throw error;
@@ -506,7 +515,14 @@ export function ProofWorkspace({
 
   const postPin = async (body: string) => {
     if (!draft) return;
-    await actions.addPin({ versionId: version.id, itemId: draft.itemId, x: draft.x, y: draft.y, body });
+    await actions.addPin({
+      versionId: version.id,
+      itemId: draft.itemId,
+      x: draft.x,
+      y: draft.y,
+      body,
+      mentions: mentionsIn(body, people ?? []),
+    });
     setDraft(null);
   };
 
@@ -809,7 +825,7 @@ export function ProofWorkspace({
               insetRight={panelOpen ? PANEL_SPACE : 0}
               insetBottom={phone ? dockHeight : 0}
               renderDraft={
-                phone ? undefined : (placement) => <Composer placement={placement} onCancel={() => setDraft(null)} onSubmit={postPin} />
+                phone ? undefined : (placement) => <Composer placement={placement} people={mentionable} onCancel={() => setDraft(null)} onSubmit={postPin} />
               }
             />
           )}
@@ -940,7 +956,7 @@ export function ProofWorkspace({
           {!compare && (
             <div ref={dockRef} className={cn("absolute inset-x-0 bottom-0 z-30 md:hidden", phone && sheetOpen && !draft && "h-[55%]")}>
               {phone && draft ? (
-                <PhoneComposer number={nextPinNumber} onCancel={() => setDraft(null)} onSubmit={postPin} />
+                <PhoneComposer number={nextPinNumber} people={mentionable} onCancel={() => setDraft(null)} onSubmit={postPin} />
               ) : phone && sheetOpen ? (
                 <PhoneSheet onClose={() => setSheetOpen(false)}>{commentsPanel(true)}</PhoneSheet>
               ) : null}
@@ -1021,10 +1037,12 @@ function ApproveButton({
 
 function Composer({
   placement,
+  people,
   onSubmit,
   onCancel,
 }: {
   placement: DraftPlacement;
+  people?: MentionPerson[];
   onSubmit: (body: string) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -1056,10 +1074,11 @@ function Composer({
       onPointerDown={(e) => e.stopPropagation()}
       className="absolute z-40 w-[280px] animate-pop-in rounded-xl border border-line bg-surface p-2.5 shadow-pop"
     >
-      <textarea
+      <MentionTextarea
         autoFocus
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={setBody}
+        people={people}
         onKeyDown={(e) => {
           if (e.key === "Escape") onCancel();
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey || !e.shiftKey)) {
@@ -1068,7 +1087,7 @@ function Composer({
           }
         }}
         rows={3}
-        placeholder="Leave feedback on this spot…"
+        placeholder={people?.length ? "Leave feedback… @ to mention" : "Leave feedback on this spot…"}
         className="block w-full resize-none rounded-lg bg-canvas px-2.5 py-2 text-[13px] leading-relaxed outline-none placeholder:text-faint focus:bg-[#f7f6f2]"
       />
       <div className="mt-2 flex items-center justify-between">

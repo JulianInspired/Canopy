@@ -1,11 +1,12 @@
 "use client";
 
-import { Activity, ChevronDown, FolderOpen, Inbox, Plus } from "lucide-react";
+import { Activity, ChevronDown, FolderOpen, Inbox, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { FernMark } from "@/components/fern/fern-mark";
 import { useRequestPanel } from "@/components/requests/request-panel";
+import { useOpenSearch } from "@/components/search/search";
 import { Menu } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./account-menu";
@@ -19,6 +20,7 @@ import { TeamBadge, TeamMenuItems, useTeamLabel } from "./team-menu";
 
 export function PhoneTopBar() {
   const label = useTeamLabel();
+  const openSearch = useOpenSearch();
   return (
     <header className="flex shrink-0 items-center gap-2 border-b border-line bg-canvas/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
       <div className="flex h-13 min-w-0 flex-1 items-center">
@@ -40,6 +42,14 @@ export function PhoneTopBar() {
           <TeamMenuItems />
         </Menu>
       </div>
+      <button
+        type="button"
+        onClick={openSearch}
+        aria-label="Search"
+        className="-mr-1 flex size-9 items-center justify-center rounded-full text-muted active:bg-press"
+      >
+        <Search className="size-[19px]" />
+      </button>
       <AccountMenu showOnPhone />
     </header>
   );

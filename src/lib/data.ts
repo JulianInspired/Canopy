@@ -6,6 +6,7 @@ import { CREATIVES_BUCKET } from "@/lib/env";
 import type {
   ActivityItem,
   ActivityKind,
+  AppNotification,
   Approval,
   ApprovalDecision,
   Asset,
@@ -392,20 +393,31 @@ export async function listComments(db: DB, assetId: string): Promise<Comment[]> 
   ) as Comment[];
 }
 
+/**
+ * Insert a comment. `mentions` is only sent when someone was named, and if the
+ * database doesn't have the column yet (migration 013) the comment still goes
+ * in without it: the text keeps the @Name, just nobody is notified.
+ */
+async function insertComment(db: DB, input: Record<string, unknown> & { mentions?: string[] }): Promise<void> {
+  const { mentions, ...row } = input;
+  const withMentions = mentions?.length ? { ...row, mentions } : row;
+  let { error } = await db.from("comments").insert(withMentions);
+  if (error && withMentions !== row && /mentions/.test(error.message)) ({ error } = await db.from("comments").insert(row));
+  if (error) throw new Error(error.message);
+}
+
 export async function addPin(
   db: DB,
-  input: { asset_id: string; version_id: string; item_id: string; x_percent: number; y_percent: number; body: string },
+  input: { asset_id: string; version_id: string; item_id: string; x_percent: number; y_percent: number; body: string; mentions?: string[] },
 ): Promise<void> {
-  const { error } = await db.from("comments").insert(input);
-  if (error) throw new Error(error.message);
+  await insertComment(db, input);
 }
 
 export async function addReply(
   db: DB,
-  input: { asset_id: string; version_id: string; parent_id: string; body: string },
+  input: { asset_id: string; version_id: string; parent_id: string; body: string; mentions?: string[] },
 ): Promise<void> {
-  const { error } = await db.from("comments").insert(input);
-  if (error) throw new Error(error.message);
+  await insertComment(db, input);
 }
 
 export async function setCommentResolved(db: DB, id: string, resolved: boolean): Promise<void> {
@@ -453,6 +465,139 @@ export async function listProjectApprovals(
       .order("created_at", { ascending: false })
       .limit(100),
   ) as Array<Approval & { asset: { id: string; title: string }; version: { version_number: number } | null }>;
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (migration 013). Rows are written by database triggers; people
+// can only read theirs, mark them read, or clear them.
+// ---------------------------------------------------------------------------
+/** True when the error means the notifications table isn't there yet (before migration 013). */
+export function isMissingTable(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /could not find the table|does not exist|schema cache/i.test(message);
+}
+
+export async function listNotifications(db: DB, workspaceId: string, limit = 40): Promise<AppNotification[]> {
+  return must(
+    await db
+      .from("notifications")
+      .select(
+        `id, workspace_id, kind, actor_id, project_id, asset_id, comment_id, pin_id, pin_number, excerpt, read_at, created_at,
+         actor:profiles!notifications_actor_id_fkey(${PUBLIC_PROFILE}),
+         project:projects(id, name),
+         asset:assets(id, title)`,
+      )
+      .eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: false })
+      .limit(limit),
+  ) as AppNotification[];
+}
+
+export async function countUnreadNotifications(db: DB, workspaceId: string): Promise<number> {
+  const { count, error } = await db
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId)
+    .is("read_at", null);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/** Mark some notifications read, or every unread one in the workspace. */
+export async function markNotificationsRead(db: DB, workspaceId: string, ids?: string[]): Promise<void> {
+  let query = db.from("notifications").update({ read_at: new Date().toISOString() }).eq("workspace_id", workspaceId).is("read_at", null);
+  if (ids) query = query.in("id", ids);
+  const { error } = await query;
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------------------
+// Search (⌘K). Projects are searched in the browser from the workspace list;
+// these look through canvases, comments and requests. Everything goes through
+// RLS, so people only find what they can already open.
+// ---------------------------------------------------------------------------
+export interface CanvasHit {
+  id: string;
+  title: string;
+  project: { id: string; name: string };
+}
+export interface CommentHit {
+  id: string;
+  parent_id: string | null;
+  body: string;
+  created_at: string;
+  author: { id: string; full_name: string | null; avatar_url: string | null } | null;
+  asset: { id: string; title: string; project_id: string; project: { name: string } };
+}
+export interface RequestHit {
+  id: string;
+  title: string;
+  status: RequestStatus;
+  requester_name: string;
+  created_at: string;
+}
+export interface SearchResults {
+  canvases: CanvasHit[];
+  comments: CommentHit[];
+  requests: RequestHit[];
+}
+
+/** A LIKE pattern that matches the text anywhere, with %, _ and \ taken literally. */
+function containsPattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+const one = <T,>(value: T | T[] | null): T | null => (Array.isArray(value) ? (value[0] ?? null) : value);
+
+export async function searchWorkspace(db: DB, workspaceId: string, text: string): Promise<SearchResults> {
+  const pattern = containsPattern(text);
+  const [canvases, comments, requests] = await Promise.all([
+    db
+      .from("assets")
+      .select("id, title, project:projects!inner(id, name, workspace_id)")
+      .eq("project.workspace_id", workspaceId)
+      .ilike("title", pattern)
+      .order("updated_at", { ascending: false })
+      .limit(6),
+    db
+      .from("comments")
+      .select(
+        `id, parent_id, body, created_at,
+         author:profiles!comments_author_id_fkey(${PUBLIC_PROFILE}),
+         asset:assets!inner(id, title, project_id, project:projects!inner(name, workspace_id))`,
+      )
+      .eq("asset.project.workspace_id", workspaceId)
+      .ilike("body", pattern)
+      .order("created_at", { ascending: false })
+      .limit(8),
+    db
+      .from("requests")
+      .select("id, title, status, requester_name, created_at")
+      .eq("workspace_id", workspaceId)
+      .ilike("title", pattern)
+      .order("created_at", { ascending: false })
+      .limit(5),
+  ]);
+  if (canvases.error) throw new Error(canvases.error.message);
+  if (comments.error) throw new Error(comments.error.message);
+  type RawCanvas = { id: string; title: string; project: CanvasHit["project"] | CanvasHit["project"][] };
+  type RawComment = Omit<CommentHit, "author" | "asset"> & {
+    author: CommentHit["author"] | CommentHit["author"][];
+    asset: (Omit<CommentHit["asset"], "project"> & { project: CommentHit["asset"]["project"] | CommentHit["asset"]["project"][] }) | null;
+  };
+  return {
+    canvases: ((canvases.data ?? []) as RawCanvas[]).flatMap((c) => {
+      const project = one(c.project);
+      return project ? [{ id: c.id, title: c.title, project: { id: project.id, name: project.name } }] : [];
+    }),
+    comments: ((comments.data ?? []) as unknown as RawComment[]).flatMap((c) => {
+      const asset = one(c.asset);
+      const project = asset ? one(asset.project) : null;
+      return asset && project ? [{ ...c, author: one(c.author), asset: { ...asset, project: { name: project.name } } }] : [];
+    }),
+    // Before migration 008 there are no requests to search.
+    requests: requests.error ? [] : ((requests.data ?? []) as RequestHit[]),
+  };
 }
 
 // ---------------------------------------------------------------------------

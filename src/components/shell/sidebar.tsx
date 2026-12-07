@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
   Pencil,
   Plus,
+  Search,
   Sparkles,
   Trash2,
   UserPlus,
@@ -26,6 +27,7 @@ import { FernMark } from "@/components/fern/fern-mark";
 import { useWorkspace } from "@/components/providers/workspace";
 import { ASK_CANOPY_ENABLED } from "@/lib/assistant/protocol";
 import { useRequestPanel } from "@/components/requests/request-panel";
+import { useOpenSearch, useSearchShortcut } from "@/components/search/search";
 import { IconButton } from "@/components/ui/button";
 import { PromptDialog, TypedConfirmDialog } from "@/components/ui/dialogs";
 import { Field } from "@/components/ui/misc";
@@ -69,6 +71,8 @@ export function Sidebar({
   const openRequest = useRequestPanel();
   const assistantOpen = useAssistant().open;
   const assistantShortcut = useAssistantShortcut();
+  const openSearch = useOpenSearch();
+  const searchShortcut = useSearchShortcut();
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
   const [newProjectFolder, setNewProjectFolder] = useState<string>("");
   /** Team for the New project dialog; null until picked, which means the current team filter. */
@@ -239,7 +243,13 @@ export function Sidebar({
 
       <nav className={cn("min-h-0 flex-1 overflow-y-auto pb-4", collapsed ? "px-2" : "px-3")}>
         {/* Pages are named for what's on them: Home is Fern's briefing for you; Projects holds every
-            project as a list, board, timeline, calendar or gallery; Activity is the workspace feed. */}
+            project as a list, board, timeline, calendar or gallery; Activity is the workspace feed.
+            Search finds any of it (and canvases, comments, requests) from anywhere. */}
+        <div className="mb-0.5">
+          <RailButton onClick={openSearch} collapsed={collapsed} icon={<Search className="size-4" />} hint={searchShortcut}>
+            Search
+          </RailButton>
+        </div>
         <RailLink href="/home" active={pathname === "/home"} collapsed={collapsed} icon={<FernMark className="size-4" />}>
           Home
         </RailLink>

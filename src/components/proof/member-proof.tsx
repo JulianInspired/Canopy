@@ -11,6 +11,7 @@ import { useUploads } from "@/components/providers/uploads";
 import { useWorkspace } from "@/components/providers/workspace";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialogs";
+import { peopleFromMembers } from "@/components/ui/mention-textarea";
 import { EmptyState, PageLoader } from "@/components/ui/misc";
 import { useToast } from "@/components/ui/toast";
 import { copyIntoPage, uploadItemFile } from "@/lib/creatives";
@@ -48,7 +49,8 @@ export function MemberProof({
   const router = useRouter();
   const toast = useToast();
   const runUpload = useUploads();
-  const { me } = useWorkspace();
+  const { me, members } = useWorkspace();
+  const people = useMemo(() => peopleFromMembers(members), [members]);
   const { project, assets, urls, loading, missing, refresh, notify, setStatus, uploadVersion, signUrls, renameAsset } = useProject();
   const [comments, setComments] = useState<Comment[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
@@ -351,12 +353,12 @@ export function MemberProof({
     };
     return {
       requireSignIn: () => {},
-      async addPin({ versionId: v, itemId, x, y, body }) {
-        await data.addPin(db, { asset_id: assetId, version_id: v, item_id: itemId, x_percent: x, y_percent: y, body });
+      async addPin({ versionId: v, itemId, x, y, body, mentions }) {
+        await data.addPin(db, { asset_id: assetId, version_id: v, item_id: itemId, x_percent: x, y_percent: y, body, mentions });
         await afterFeedback();
       },
-      async addReply({ versionId: v, parentId, body }) {
-        await data.addReply(db, { asset_id: assetId, version_id: v, parent_id: parentId, body });
+      async addReply({ versionId: v, parentId, body, mentions }) {
+        await data.addReply(db, { asset_id: assetId, version_id: v, parent_id: parentId, body, mentions });
         await afterFeedback();
       },
       async setResolved(id, resolved) {
@@ -433,6 +435,7 @@ export function MemberProof({
         }}
         initialPinId={initialPinId}
         initialVersionId={initialVersionId}
+        people={people}
         trailing={
           <>
             <AssistantButton />

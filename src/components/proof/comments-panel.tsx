@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { IconButton } from "@/components/ui/button";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
+import { MentionText, MentionTextarea, type MentionPerson } from "@/components/ui/mention-textarea";
 import { useNow } from "@/lib/hooks";
 import type { CommentThread } from "@/lib/types";
 import { cn, displayName, timeAgo } from "@/lib/utils";
@@ -33,6 +34,10 @@ interface CommentsPanelProps {
   onCopySummary: () => void;
   /** Inside the phone sheet, which draws its own edge: no border, corners or shadow. */
   bare?: boolean;
+  /** Teammates whose @Name is picked out in comments. */
+  people?: MentionPerson[];
+  /** Who the reply box's @ list offers (everyone but you). */
+  mentionable?: MentionPerson[];
 }
 
 export function CommentsPanel(props: CommentsPanelProps) {
@@ -139,6 +144,8 @@ function ThreadCard({
   onResolve,
   onDelete,
   onCopyPinLink,
+  people,
+  mentionable,
 }: CommentsPanelProps & { thread: CommentThread; active: boolean; now: number }) {
   const { root, replies } = thread;
   const [reply, setReply] = useState("");
@@ -215,7 +222,9 @@ function ThreadCard({
               </Menu>
             </div>
           </div>
-          <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-ink">{root.body}</p>
+          <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-ink">
+            <MentionText body={root.body} people={people} />
+          </p>
 
           {replies.length > 0 && !active && (
             <p className="mt-2 text-[11.5px] font-medium text-muted">
@@ -242,7 +251,9 @@ function ThreadCard({
                       </button>
                     )}
                   </div>
-                  <p className="mt-0.5 pl-[22px] text-[12.5px] leading-relaxed whitespace-pre-wrap">{r.body}</p>
+                  <p className="mt-0.5 pl-[22px] text-[12.5px] leading-relaxed whitespace-pre-wrap">
+                    <MentionText body={r.body} people={people} />
+                  </p>
                 </div>
               ))}
               {canComment && signedIn ? (
@@ -253,9 +264,10 @@ function ThreadCard({
                   }}
                   className="flex items-end gap-2"
                 >
-                  <textarea
+                  <MentionTextarea
                     value={reply}
-                    onChange={(e) => setReply(e.target.value)}
+                    onChange={setReply}
+                    people={mentionable}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.shiftKey) {
                         e.preventDefault();

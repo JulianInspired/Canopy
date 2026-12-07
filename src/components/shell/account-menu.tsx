@@ -1,18 +1,19 @@
 "use client";
 
 import { Download, LogOut, UserPlus, Users } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useWorkspace } from "@/components/providers/workspace";
 import { People, peopleCopy } from "@/components/shell/people-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Menu, MenuItem } from "@/components/ui/menu";
+import { useTopBarPopover } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useInstall } from "./install";
+import { NotificationsButton } from "./notifications";
 
 /**
- * Top right of every page: the Collab button, then your Google photo.
+ * Top right of every page: the notifications bell, the Collab button, then your Google photo.
  * Hover the photo for your name and email; click it to install Canopy as an app or sign out.
  * On phones the shell's top bar shows it instead, so page copies hide below 768px
  * unless `showOnPhone` (the top bar itself, and full-screen pages without the shell).
@@ -22,6 +23,7 @@ export function AccountMenu({ size = 28, showOnPhone = false }: { size?: number;
   const install = useInstall();
   return (
     <div className={cn("flex items-center gap-2.5", !showOnPhone && "max-md:hidden")}>
+      <NotificationsButton size={size} />
       <CollabButton size={size} />
       <Menu
         align="end"
@@ -63,25 +65,6 @@ export function AccountMenu({ size = 28, showOnPhone = false }: { size?: number;
   );
 }
 
-/** Where the popover sits: just under the button, right edges lined up. */
-type Anchor = { top: number; right: number };
-
-/** The popover's width: 400px, or the screen less a 12px margin each side on phones. */
-const PANEL_WIDTH = 400;
-const EDGE = 12;
-
-const anchorOf = (button: HTMLElement | null): Anchor | null => {
-  const rect = button?.getBoundingClientRect();
-  if (!rect) return null;
-  const width = Math.min(PANEL_WIDTH, window.innerWidth - EDGE * 2);
-  const right = Math.max(EDGE, window.innerWidth - rect.right);
-  // Lined up with the button it would run off the left edge (phones), so keep it on screen.
-  return { top: rect.bottom + 8, right: Math.min(right, window.innerWidth - width - EDGE) };
-};
-
-/** True while a dialog (e.g. Remove member?) is open over the popover, so clicks and Escape go to it. */
-const modalOpen = () => !!document.querySelector('[aria-modal="true"]');
-
 /**
  * Invite to Collab (owners) or People (members): a dark rounded square, drawn like the Canopy mark,
  * that opens the workspace's people (invite form, pending invites, members) in a popover.
@@ -90,36 +73,8 @@ function CollabButton({ size }: { size: number }) {
   const { workspace } = useWorkspace();
   const owner = workspace?.role === "owner";
   const copy = peopleCopy(workspace, owner);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const [anchor, setAnchor] = useState<Anchor | null>(null);
-  const open = !!anchor;
-
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setAnchor(null);
-    const follow = () => setAnchor(anchorOf(buttonRef.current));
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (buttonRef.current?.contains(target) || panelRef.current?.contains(target) || modalOpen()) return;
-      close();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || modalOpen()) return;
-      close();
-      buttonRef.current?.focus();
-    };
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("resize", follow);
-    window.addEventListener("scroll", follow, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", follow);
-      window.removeEventListener("scroll", follow, true);
-    };
-  }, [open]);
+  // Focus moves in (the invite field, for owners), Tab stays inside, and it goes back to the button on close.
+  const { buttonRef, panelRef, anchor, open, toggle } = useTopBarPopover();
 
   if (!workspace) return null;
 
@@ -132,7 +87,7 @@ function CollabButton({ size }: { size: number }) {
           aria-label={copy.title}
           aria-haspopup="dialog"
           aria-expanded={open}
-          onClick={() => setAnchor(open ? null : anchorOf(buttonRef.current))}
+          onClick={toggle}
           // The Canopy mark's corner is about 31% of its side.
           style={{ width: size, height: size, borderRadius: Math.round(size * 0.31) }}
           className="inline-flex shrink-0 items-center justify-center bg-ink text-canvas shadow-soft hl-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
