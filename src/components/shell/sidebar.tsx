@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
+  Download,
   Inbox,
   ListChecks,
   MoreHorizontal,
@@ -35,6 +36,7 @@ import { cn, errorMessage, PROJECT_STATUS_META, TEAM_META } from "@/lib/utils";
 import { Logo, LogoMark } from "./logo";
 import { PeopleDialog } from "./people-dialog";
 import { TeamBadge, TeamMenuItems, useTeamLabel } from "./team-menu";
+import { useInstall } from "./install";
 import { useProjectActions } from "./project-actions";
 
 type DialogState =
@@ -80,6 +82,7 @@ export function Sidebar({
   const toast = useToast();
   const actions = useProjectActions();
   const contextMenu = useContextMenu();
+  const install = useInstall();
   const close = () => setDialog({ kind: "none" });
 
   const byStatus = useMemo(() => {
@@ -369,6 +372,15 @@ export function Sidebar({
         )}
       </nav>
 
+      {/* Until Canopy runs as an installed app here: Chrome and Edge's install prompt, or where Safari keeps it. */}
+      {install.available && (
+        <div className={cn("shrink-0", collapsed ? "flex justify-center px-2 pt-2" : "border-t border-line-soft px-3 py-2")}>
+          <RailButton onClick={() => void install.start()} collapsed={collapsed} icon={<Download className="size-4" />}>
+            Install Canopy
+          </RailButton>
+        </div>
+      )}
+
       {collapsed && (
         <div className="flex shrink-0 justify-center p-2">
           <IconButton label="Expand sidebar" size="sm" onClick={onToggle}>
@@ -378,6 +390,7 @@ export function Sidebar({
       )}
 
       {/* Dialogs */}
+      {install.dialog}
       <PeopleDialog open={dialog.kind === "people"} onClose={close} />
       <PromptDialog
         open={dialog.kind === "new-project"}
@@ -489,7 +502,8 @@ function RailButton({
   children,
 }: {
   onClick: () => void;
-  active: boolean;
+  /** Set for a toggle (pressed while its panel is open); leave out for a plain action. */
+  active?: boolean;
   collapsed: boolean;
   icon: ReactNode;
   /** A keyboard shortcut, shown on hover. */

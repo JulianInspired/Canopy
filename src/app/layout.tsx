@@ -23,9 +23,16 @@ export const viewport: Viewport = {
   themeColor: "#faf9f6",
 };
 
+const INSTALL_PROMPT_CATCHER =
+  'addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__canopyInstallPrompt=e});';
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <head>
+        {/* Chrome can offer to install before the app's code loads; hold the offer for Install Canopy (shell/install.tsx). */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_CATCHER }} />
+      </head>
       <body className="h-full bg-canvas text-ink">
         <ToastProvider>
           <UndoProvider>{children}</UndoProvider>

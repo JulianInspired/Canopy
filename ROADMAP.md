@@ -6,7 +6,7 @@ Ordered from easiest to hardest. Two items move earlier than their size alone su
 | --- | --- | --- | --- |
 | 1 | ✅ UI polish: avatar footer, orange highlighter, floating comments card, bright statuses (+ Blocked) | done | — |
 | 2 | ✅ Multi-image pages: several images and text labels on one creative's canvas, with pins and a lightbox | done | — |
-| 3 | Install as a Windows / macOS app | ½ day | — |
+| 3 | ✅ Install as a Windows / macOS app | done | — |
 | 4 | Archive and declutter older projects | 1 day | — |
 | 5 | Host it for the team, with teammate invites | 1–2 days | Company accounts + subdomain (decision E) |
 | 6 | Slack notifications | 1–3 days | Step 5; decision C |
@@ -68,6 +68,7 @@ You don't need a separate native build. Canopy becomes an installable web app (P
 
 - **Add an install manifest:** `app/manifest.ts` (built into Next 16), app icons, and a theme color.
 - **Install on Windows and macOS:** Chrome and Edge show **Install Canopy** in the address bar. That gives a standalone window, a taskbar/dock icon and a Start-menu/Launchpad entry. Safari on macOS can use **File → Add to Dock**.
+- **Built 2026-12-06:** the manifest and icons shipped with the phone work, and an **Install Canopy** button (bottom of the sidebar, and your photo's menu on phones) opens Chrome or Edge's install prompt, or shows the steps for Safari, iPhone, Android and Firefox.
 - **Cross-platform checks:**
   - Shortcut labels already switch between ⌘ and Ctrl.
   - Ctrl+scroll zoom on Windows mice already works.
