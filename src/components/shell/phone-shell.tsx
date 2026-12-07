@@ -63,7 +63,7 @@ export function PhoneTabBar({ newRequests }: { newRequests: number }) {
           type="button"
           onClick={openRequest}
           aria-label="New request"
-          className="flex size-11 items-center justify-center rounded-[14px] bg-ink text-canvas shadow-soft transition active:scale-95 active:bg-highlight active:text-ink"
+          className="flex size-11 items-center justify-center rounded-[14px] bg-ink text-canvas shadow-soft transition active:scale-95 active:bg-highlight active:text-white"
         >
           <Plus className="size-5" strokeWidth={2.4} />
         </button>

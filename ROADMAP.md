@@ -4,7 +4,7 @@ Ordered from easiest to hardest. Two items move earlier than their size alone su
 
 | # | Step | Effort | Needs first |
 | --- | --- | --- | --- |
-| 1 | ✅ UI polish: avatar footer, orange highlighter, floating comments card, bright statuses (+ Blocked) | done | — |
+| 1 | ✅ UI polish: avatar footer, hover highlighter (black since 2026-12-06), floating comments card, bright statuses (+ Blocked) | done | — |
 | 2 | ✅ Multi-image pages: several images and text labels on one creative's canvas, with pins and a lightbox | done | — |
 | 3 | ✅ Install as a Windows / macOS app | done | — |
 | 4 | Archive and declutter older projects | 1 day | — |
@@ -36,6 +36,7 @@ All four changes are self-contained styling work with no database changes.
   - Icon buttons get a soft orange tint instead.
   - Built as one shared utility class (`.hl`), so it's a single switch to tune or turn off.
   - One caution: today the *active pin* is orange too. I'd move the pin accent to the same bright orange so there's one orange in the system, and keep the highlighter off the canvas itself so it never competes with the artwork.
+  - **Changed 2026-12-06:** the highlighter is now solid black (`--color-highlight-wash`, ink `#1f1f1e`; dark buttons sweep a lifted charcoal, `--color-highlight`) and the text over it turns white (unlayered rules at the end of `globals.css`). Inline links get a full-height band so the white text reads. Hover only counts on devices with a real hover, so tapped buttons on phones don't stay highlighted. Project tabs keep their Inspired Orange wash and dark text; pins and selection stay orange.
 - **Floating comments card** (`src/components/proof/comments-panel.tsx`, `proof-workspace.tsx`, `canvas.tsx`):
   - The drawer becomes a card inset 12px from the top, right and bottom, with `rounded-xl`, a soft shadow, and the notebook grid visible around it.
   - It floats over the canvas, so fit-to-screen gets a right-side inset matching the card's width.

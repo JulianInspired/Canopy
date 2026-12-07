@@ -26,12 +26,17 @@
   --color-muted: #6e6d68; /* warm gray labels */
   --color-faint: #a3a19a;
 
-  /* One bright orange: active pins, selection and the hover highlighter */
+  /* One bright orange: active pins and selection */
   --color-accent: #ff7a1a;
   --color-accent-soft: #ffe8d3;
   --color-accent-ink: #b04a00; /* orange text on light backgrounds */
-  --color-highlight: #ff7a1a;
-  --color-highlight-wash: rgb(255 122 26 / 0.3);
+
+  /* The hover highlighter: a black (ink) marker, with the text over it turned white.
+     Dark buttons are already ink, so theirs sweeps a lifted charcoal instead.
+     The project tabs swap the wash for Inspired Orange and keep their own text colour. */
+  --color-highlight: #4a4945;
+  --color-highlight-wash: #1f1f1e;
+  --color-highlight-ink: #ffffff;
 
   /* Inspired Orange (Inspired Cannabis brand accent): project tabs */
   --color-inspired: #e5682e;
@@ -230,8 +235,10 @@
   background-size: 24px 24px;
 }
 
-/* Highlighter: a translucent orange marker sweeps in from the left on hover.
-   Used on text-like controls (ghost buttons, menu items, nav rows, chips). */
+/* Highlighter: a black marker sweeps in from the left on hover and the text turns
+   white (see the unlayered rules at the end of this file). Used on text-like controls
+   (ghost buttons, menu items, nav rows, chips). Hover only counts where there's a real
+   hover, so a tapped button on a phone doesn't stay highlighted. */
 @utility hl {
   background-image: linear-gradient(var(--color-highlight-wash), var(--color-highlight-wash));
   background-repeat: no-repeat;
@@ -240,15 +247,19 @@
   transition:
     background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
     color 150ms ease;
-  &:hover,
+  @media (hover: hover) {
+    &:hover {
+      background-size: 100% 100%;
+    }
+  }
   &:focus-visible,
   &[aria-expanded="true"] {
     background-size: 100% 100%;
   }
 }
 
-/* Solid highlighter for primary (dark) buttons: bright orange sweeps over the
-   ink fill and the label flips to ink for contrast. */
+/* Solid highlighter for primary (dark) buttons: a lifted charcoal sweeps over the ink
+   fill, since black on black wouldn't show; the label stays white. */
 @utility hl-solid {
   background-image: linear-gradient(var(--color-highlight), var(--color-highlight));
   background-repeat: no-repeat;
@@ -257,38 +268,57 @@
   transition:
     background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
     color 150ms ease;
-  &:hover,
+  @media (hover: hover) {
+    &:hover {
+      background-size: 100% 100%;
+    }
+  }
   &:focus-visible,
   &[aria-expanded="true"] {
     background-size: 100% 100%;
-    color: var(--color-ink);
   }
 }
 
-/* Highlighter on a child, triggered by hovering its `group` parent
-   (e.g. the label inside a tab link). */
+/* Highlighter on a child, triggered by hovering its `group` parent (the label inside
+   a project tab). The tabs use an Inspired Orange wash and keep their text colour. */
 @utility hl-child {
   background-image: linear-gradient(var(--color-highlight-wash), var(--color-highlight-wash));
   background-repeat: no-repeat;
   background-position: left center;
   background-size: 0% 100%;
   transition: background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  :where(.group):hover &,
+  @media (hover: hover) {
+    :where(.group):hover & {
+      background-size: 100% 100%;
+    }
+  }
   :where(.group):focus-visible & {
     background-size: 100% 100%;
   }
 }
 
-/* Inline links: a marker band behind the lower half of the text. */
+/* Inline links: the marker covers the whole line of text, so the white text over it reads. */
 @utility hl-text {
   background-image: linear-gradient(var(--color-highlight-wash), var(--color-highlight-wash));
   background-repeat: no-repeat;
-  background-position: 0 88%;
-  background-size: 0% 50%;
-  transition: background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  &:hover,
+  background-position: left center;
+  background-size: 0% 100%;
+  border-radius: 3px;
+  /* A little room either side of the words, without moving them. */
+  padding-inline: 2px;
+  margin-inline: -2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition:
+    background-size 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 150ms ease;
+  @media (hover: hover) {
+    &:hover {
+      background-size: 100% 100%;
+    }
+  }
   &:focus-visible {
-    background-size: 100% 50%;
+    background-size: 100% 100%;
   }
 }
 
@@ -716,5 +746,23 @@
   textarea,
   select {
     font-size: 16px;
+  }
+}
+
+/* Over the black highlighter, text turns white: the control's own label, plus icons and
+   labels inside it in the neutral text colours (status pills and badges keep theirs).
+   Unlayered, so it beats hover:text-* utilities. */
+.hl:is(:focus-visible, [aria-expanded="true"]),
+.hl:is(:focus-visible, [aria-expanded="true"]) :where(.text-muted, .text-faint, .text-ink),
+.hl-solid:is(:focus-visible, [aria-expanded="true"]),
+.hl-text:focus-visible {
+  color: var(--color-highlight-ink);
+}
+@media (hover: hover) {
+  .hl:hover,
+  .hl:hover :where(.text-muted, .text-faint, .text-ink),
+  .hl-solid:hover,
+  .hl-text:hover {
+    color: var(--color-highlight-ink);
   }
 }
