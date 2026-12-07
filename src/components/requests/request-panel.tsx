@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useWorkspace } from "@/components/providers/workspace";
+import { useFocusTrap } from "@/components/ui/focus-trap";
 import * as data from "@/lib/data";
 import { REQUEST_FRAME_MESSAGE, REQUESTS_CHANGED_EVENT, type RequestFrameMessage } from "@/lib/requests";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
@@ -28,6 +29,9 @@ export function RequestPanelProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  // The panel puts focus in the form and gives it back itself; this only keeps Tab from leaving it.
+  useFocusTrap(dialog, open, { autoFocus: false, restoreFocus: false });
 
   const show = useCallback(() => {
     returnFocus.current = document.activeElement as HTMLElement | null;
@@ -72,6 +76,7 @@ export function RequestPanelProvider({ children }: { children: ReactNode }) {
           <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
             <div className="absolute inset-0 animate-fade-in bg-[#1f1f1e]/25 backdrop-blur-[6px]" onClick={hide} />
             <div
+              ref={dialog}
               role="dialog"
               aria-modal="true"
               aria-label="New request"

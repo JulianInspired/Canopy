@@ -37,6 +37,22 @@ export function Menu({ trigger, children, align = "end", side = "bottom", classN
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
 
+  // When the menu closes with focus in it (or lost with it, after picking an item), hand focus back
+  // to its button. A dialog opened from the item then returns focus there when it closes, too.
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body || ref.current?.contains(active)) {
+      ref.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus({ preventScroll: true });
+    }
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {

@@ -1,9 +1,10 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
+import { useFocusTrap } from "./focus-trap";
 
 export interface LightboxImage {
   id: string;
@@ -22,6 +23,9 @@ interface LightboxProps {
 /** Full-screen photo viewer: ← / → to step through, Esc or a backdrop click to close. */
 export function Lightbox({ images, index, onIndex, onClose, onCopy }: LightboxProps) {
   const open = index !== null && images[index] !== undefined;
+  const root = useRef<HTMLDivElement>(null);
+  // Escape and the arrows are handled below; this keeps Tab inside and hands focus back on close.
+  useFocusTrap(root, open);
 
   useEffect(() => {
     if (!open || index === null) return;
@@ -45,6 +49,7 @@ export function Lightbox({ images, index, onIndex, onClose, onCopy }: LightboxPr
 
   return createPortal(
     <div
+      ref={root}
       role="dialog"
       aria-modal="true"
       aria-label={image.label}
@@ -66,7 +71,7 @@ export function Lightbox({ images, index, onIndex, onClose, onCopy }: LightboxPr
               <Copy className="size-4" />
             </button>
           )}
-          <button type="button" onClick={onClose} className={cn(navButton, "size-9")} aria-label="Close">
+          <button type="button" onClick={onClose} className={cn(navButton, "size-9")} aria-label="Close" data-autofocus>
             <X className="size-4" />
           </button>
         </div>

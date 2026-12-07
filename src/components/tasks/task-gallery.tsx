@@ -19,14 +19,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useWorkspace } from "@/components/providers/workspace";
 import { useProjectActions } from "@/components/shell/project-actions";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { PromptDialog } from "@/components/ui/dialogs";
 import { Menu, MenuItem, MenuLabel, MenuSeparator, useContextMenu } from "@/components/ui/menu";
-import { EmptyState } from "@/components/ui/misc";
+import { EmptyState, Spinner } from "@/components/ui/misc";
 import { useNow } from "@/lib/hooks";
 import { PriorityLabel } from "./fields";
 import { comparator, SORT_LABEL, type SortKey } from "./task-shared";
@@ -125,6 +125,8 @@ export function TaskGallery({ creating, onCreatingChange }: { creating: boolean;
   const now = useNow();
   const [covers, setCovers] = useState<Record<string, ProjectCover>>({});
   const [urls, setUrls] = useState<Record<string, string>>({});
+  // Cards are sized by whether a project has an image, so wait for the first answer before laying them out.
+  const [coversReady, setCoversReady] = useState(false);
   const setCreating = onCreatingChange;
   const [query, setQuery] = useState("");
   const [savedFilters, saveFilters] = useSavedFilters();
@@ -142,9 +144,11 @@ export function TaskGallery({ creating, onCreatingChange }: { creating: boolean;
       if (!cancelled) {
         setCovers(result);
         setUrls(signed);
+        setCoversReady(true);
       }
     })().catch(() => {
       // Covers are decorative; the grid still works without them.
+      if (!cancelled) setCoversReady(true);
     });
     return () => {
       cancelled = true;
@@ -413,81 +417,76 @@ export function TaskGallery({ creating, onCreatingChange }: { creating: boolean;
               }
             />
           </div>
+        ) : !coversReady ? (
+          <div className="flex justify-center py-16">
+            <Spinner className="size-5" />
+          </div>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5">
-            {visible.map((project) => {
-              const cover = covers[project.id];
-              const url = cover?.coverPath ? urls[cover.coverPath] : undefined;
-              const folder = ws.folders.find((f) => f.id === project.folder_id);
-              const assignee = project.assignee_id ? ws.members.find((m) => m.user_id === project.assignee_id)?.profile : undefined;
-              const done = project.status === "done";
-              return (
-                <Link
-                  key={project.id}
-                  href={`/projects/${project.id}`}
-                  onContextMenu={(event) => contextMenu.open(event, actions.menu(project))}
-                  className="group overflow-hidden rounded-xl border border-line bg-surface shadow-soft transition duration-200 hover:-translate-y-0.5 hover:shadow-lift"
-                >
-                  <div className="relative aspect-[4/3] border-b border-line-soft bg-dots">
-                    {url ? (
-                      <img
-                        src={url}
-                        alt=""
-                        loading="lazy"
-                        className="absolute inset-0 m-auto max-h-[78%] max-w-[82%] rounded-[3px] object-contain shadow-asset transition duration-300 group-hover:scale-[1.02]"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center text-faint">
-                        <ImageIcon className="size-6" strokeWidth={1.5} />
-                      </div>
-                    )}
-                    {project.due_date && !done && (
-                      <span
-                        className={cn(
-                          "absolute top-2.5 left-2.5 rounded-full border border-line-soft bg-surface/90 px-2 py-0.5 text-[11px] shadow-soft backdrop-blur-sm",
-                          dueTone(project.due_date, deadlinePaused(project.status), now),
-                        )}
-                      >
-                        Due {formatDue(project.due_date, now)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <span
-                        title={PROJECT_STATUS_META[project.status].label}
-                        className={cn("size-2 shrink-0 rounded-full", PROJECT_STATUS_META[project.status].dot)}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{project.name}</span>
-                      {assignee && (
-                        <span title={`Assigned to ${displayName(assignee)}`}>
-                          <Avatar profile={assignee} size={20} />
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
-                      {folder && <span className="truncate">{folder.name} ·</span>}
-                      <span className="shrink-0">
-                        {cover?.creativeCount ?? 0} creative{cover?.creativeCount === 1 ? "" : "s"}
-                      </span>
-                      <span>·</span>
-                      <span className="truncate">{timeAgo(cover?.lastActivity ?? project.updated_at, now)}</span>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-            {!narrowed && (
+          (() => {
+            // Projects with an image get a picture card; the rest (often most of them) get a
+            // compact tile, so a screen isn't filled with empty placeholders.
+            const coverUrl = (p: Project) => {
+              const path = covers[p.id]?.coverPath;
+              return path ? urls[path] : undefined;
+            };
+            const pictured = visible.filter((p) => coverUrl(p));
+            const plain = visible.filter((p) => !coverUrl(p));
+            const newTile = !narrowed && (
               <button
                 type="button"
                 onClick={() => setCreating(true)}
-                className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13px] text-muted transition hover:border-[#d6d2c8] hover:bg-surface hover:text-ink"
+                className={cn(
+                  "flex items-center justify-center gap-2 rounded-xl border border-dashed border-line text-[13px] text-muted transition hover:border-[#d6d2c8] hover:bg-surface hover:text-ink",
+                  plain.length ? "min-h-[62px]" : "min-h-48 flex-col",
+                )}
               >
-                <Plus className="size-5" strokeWidth={1.5} />
+                <Plus className={plain.length ? "size-4" : "size-5"} strokeWidth={1.5} />
                 New project
               </button>
-            )}
-          </div>
+            );
+            return (
+              <div className="space-y-6">
+                {pictured.length > 0 && (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5">
+                    {pictured.map((project) => (
+                      <PictureCard
+                        key={project.id}
+                        project={project}
+                        url={coverUrl(project)!}
+                        cover={covers[project.id]}
+                        now={now}
+                        onContextMenu={(event) => contextMenu.open(event, actions.menu(project))}
+                      />
+                    ))}
+                    {!plain.length && newTile}
+                  </div>
+                )}
+                {(plain.length > 0 || !pictured.length) && (
+                  <section>
+                    {pictured.length > 0 && (
+                      <h2 className="mb-2.5 flex items-center gap-2 text-[12px] font-medium tracking-wide text-faint uppercase">
+                        <ImageIcon className="size-3.5" />
+                        No images yet
+                        <span className="font-normal tabular-nums">{plain.length}</span>
+                      </h2>
+                    )}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
+                      {plain.map((project) => (
+                        <PlainTile
+                          key={project.id}
+                          project={project}
+                          cover={covers[project.id]}
+                          now={now}
+                          onContextMenu={(event) => contextMenu.open(event, actions.menu(project))}
+                        />
+                      ))}
+                      {newTile}
+                    </div>
+                  </section>
+                )}
+              </div>
+            );
+          })()
         )}
       </section>
 
@@ -531,5 +530,118 @@ function FilterMenu({ label, icon, value, children }: { label: string; icon: Rea
     >
       {children}
     </Menu>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+interface CardProps {
+  project: Project;
+  cover: ProjectCover | undefined;
+  now: number;
+  onContextMenu: (event: ReactMouseEvent) => void;
+}
+
+function canvasCount(cover: ProjectCover | undefined) {
+  const n = cover?.creativeCount ?? 0;
+  return `${n} canvas${n === 1 ? "" : "es"}`;
+}
+
+function Assignee({ project }: { project: Project }) {
+  const ws = useWorkspace();
+  const assignee = project.assignee_id ? ws.members.find((m) => m.user_id === project.assignee_id)?.profile : undefined;
+  if (!assignee) return null;
+  return (
+    <span title={`Assigned to ${displayName(assignee)}`} className="shrink-0">
+      <Avatar profile={assignee} size={20} />
+    </span>
+  );
+}
+
+function StatusDot({ project }: { project: Project }) {
+  return (
+    <span
+      title={PROJECT_STATUS_META[project.status].label}
+      className={cn("size-2 shrink-0 rounded-full", PROJECT_STATUS_META[project.status].dot)}
+    />
+  );
+}
+
+/** A project with an image: its latest upload on the dotted canvas, then name and details. */
+function PictureCard({ project, url, cover, now, onContextMenu }: CardProps & { url: string }) {
+  const ws = useWorkspace();
+  const folder = ws.folders.find((f) => f.id === project.folder_id);
+  const done = project.status === "done";
+  return (
+    <Link
+      href={`/projects/${project.id}`}
+      onContextMenu={onContextMenu}
+      className="group overflow-hidden rounded-xl border border-line bg-surface shadow-soft transition duration-200 hover:-translate-y-0.5 hover:shadow-lift"
+    >
+      <div className="relative aspect-[4/3] border-b border-line-soft bg-dots">
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 m-auto max-h-[78%] max-w-[82%] rounded-[3px] object-contain shadow-asset transition duration-300 group-hover:scale-[1.02]"
+        />
+        {project.due_date && !done && (
+          <span
+            className={cn(
+              "absolute top-2.5 left-2.5 rounded-full border border-line-soft bg-surface/90 px-2 py-0.5 text-[11px] shadow-soft backdrop-blur-sm",
+              dueTone(project.due_date, deadlinePaused(project.status), now),
+            )}
+          >
+            Due {formatDue(project.due_date, now)}
+          </span>
+        )}
+      </div>
+      <div className="px-4 py-3">
+        <div className="flex items-center gap-2">
+          <StatusDot project={project} />
+          <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{project.name}</span>
+          <Assignee project={project} />
+        </div>
+        <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
+          {folder && <span className="truncate">{folder.name} ·</span>}
+          <span className="shrink-0">{canvasCount(cover)}</span>
+          <span>·</span>
+          <span className="truncate">{timeAgo(cover?.lastActivity ?? project.updated_at, now)}</span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+/** A project with nothing to show yet: one compact tile instead of an empty picture. */
+function PlainTile({ project, cover, now, onContextMenu }: CardProps) {
+  const ws = useWorkspace();
+  const folder = ws.folders.find((f) => f.id === project.folder_id);
+  const done = project.status === "done";
+  return (
+    <Link
+      href={`/projects/${project.id}`}
+      onContextMenu={onContextMenu}
+      className="flex min-h-[62px] items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 shadow-soft transition duration-200 hover:-translate-y-px hover:shadow-lift"
+    >
+      <StatusDot project={project} />
+      <div className="min-w-0 flex-1">
+        <p className={cn("truncate text-[13.5px] font-medium", done && "text-muted line-through decoration-faint")}>{project.name}</p>
+        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
+          {folder && <span className="truncate">{folder.name} ·</span>}
+          <span className="shrink-0">{canvasCount(cover)}</span>
+          {project.due_date && !done && (
+            <>
+              <span>·</span>
+              <span className={cn("shrink-0", dueTone(project.due_date, deadlinePaused(project.status), now))}>
+                Due {formatDue(project.due_date, now)}
+              </span>
+            </>
+          )}
+        </p>
+      </div>
+      <Assignee project={project} />
+    </Link>
   );
 }

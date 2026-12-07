@@ -1,8 +1,9 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/components/ui/focus-trap";
 
 export interface ViewerImage {
   /** Signed link; missing while it's being fetched. */
@@ -27,6 +28,9 @@ export function AttachmentViewer({
   const image = images[index];
   const many = images.length > 1;
   const step = (delta: number) => onIndex((index + delta + images.length) % images.length);
+  const root = useRef<HTMLDivElement>(null);
+  // Escape and the arrows are handled below; this keeps Tab inside and hands focus back on close.
+  useFocusTrap(root, !!image);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -44,7 +48,7 @@ export function AttachmentViewer({
   if (!image || typeof document === "undefined") return null;
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={image.name} className="fixed inset-0 z-[90] flex animate-fade-in flex-col bg-[#141413]/85 backdrop-blur-md">
+    <div ref={root} role="dialog" aria-modal="true" aria-label={image.name} className="fixed inset-0 z-[90] flex animate-fade-in flex-col bg-[#141413]/85 backdrop-blur-md">
       <div className="flex items-center gap-3 px-5 py-4 text-white/85">
         <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{image.name}</span>
         {many && (
@@ -67,6 +71,7 @@ export function AttachmentViewer({
           type="button"
           onClick={onClose}
           aria-label="Close"
+          data-autofocus
           className="flex size-8 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"
         >
           <X className="size-4.5" />
